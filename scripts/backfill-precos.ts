@@ -304,10 +304,14 @@ async function principal(): Promise<number> {
   return 0;
 }
 
+// `process.exitCode`, não `process.exit()`: no Windows, sair à força enquanto as conexões do
+// cliente HTTP ainda fecham aborta o Node (assert do libuv em async.c) e troca o código por 127.
 principal().then(
-  (codigo) => process.exit(codigo),
+  (codigo) => {
+    process.exitCode = codigo;
+  },
   (erro: unknown) => {
     console.error(`\nFalhou: ${erro instanceof Error ? erro.message : String(erro)}`);
-    process.exit(1);
+    process.exitCode = 1;
   },
 );

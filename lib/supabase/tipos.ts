@@ -41,6 +41,7 @@ export type Database = {
     Tables: {
       edicoes_lpc: {
         Row: {
+          combustiveis: string[]
           contagens: Json | null
           id: number
           periodo_fim: string
@@ -50,7 +51,9 @@ export type Database = {
           status: string
           url: string
         }
+        ComputedFields: never
         Insert: {
+          combustiveis?: string[]
           contagens?: Json | null
           id?: never
           periodo_fim: string
@@ -61,6 +64,7 @@ export type Database = {
           url: string
         }
         Update: {
+          combustiveis?: string[]
           contagens?: Json | null
           id?: never
           periodo_fim?: string
@@ -81,6 +85,7 @@ export type Database = {
           ultima_edicao_fim: string | null
           ultima_ok_em: string | null
         }
+        ComputedFields: never
         Insert: {
           em_problema?: boolean
           fonte: string
@@ -109,6 +114,7 @@ export type Database = {
           resultado: string
           terminada_em: string | null
         }
+        ComputedFields: never
         Insert: {
           contagens?: Json | null
           detalhe?: string | null
@@ -136,6 +142,7 @@ export type Database = {
           url: string
           visto_em: string
         }
+        ComputedFields: never
         Insert: {
           edicao_id: number
           resultado: string
@@ -167,6 +174,7 @@ export type Database = {
           bandeira: string | null
           cep: string | null
           cnpj: string
+          combustiveis: string[]
           desativado_em: string | null
           endereco: string
           lat: number | null
@@ -177,6 +185,7 @@ export type Database = {
           razao_social: string
           uf: string
         }
+        ComputedFields: never
         Insert: {
           acuracia_estimada?: string | null
           ativo?: boolean
@@ -185,10 +194,11 @@ export type Database = {
           bandeira?: string | null
           cep?: string | null
           cnpj: string
+          combustiveis?: string[]
           desativado_em?: string | null
           endereco: string
-          lat?: number | null
-          lng?: number | null
+          lat?: never
+          lng?: never
           localizacao?: unknown
           municipio: string
           origem_localizacao?: string | null
@@ -203,10 +213,11 @@ export type Database = {
           bandeira?: string | null
           cep?: string | null
           cnpj?: string
+          combustiveis?: string[]
           desativado_em?: string | null
           endereco?: string
-          lat?: number | null
-          lng?: number | null
+          lat?: never
+          lng?: never
           localizacao?: unknown
           municipio?: string
           origem_localizacao?: string | null
@@ -225,6 +236,7 @@ export type Database = {
           preco: number
           produto: string
         }
+        ComputedFields: never
         Insert: {
           cnpj: string
           criado_em?: string
@@ -258,7 +270,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      cnpjs_postos_ativos: { Args: never; Returns: string[] }
+      cnpjs_postos_ativos: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       detalhe_posto: { Args: { p_cnpj: string }; Returns: Json }
       postos_na_area: {
         Args: { leste: number; norte: number; oeste: number; sul: number }

@@ -394,7 +394,7 @@ escolha guardada no aparelho.
 
 ### No ambiente remoto 🙋 (fim da fase)
 
-- [ ] T026 🙋 Aplicar a migration A1 (T004), conforme o quickstart, seção 2.1.
+- [X] T026 🙋 Aplicar a migration A1 (T004), conforme o quickstart, seção 2.1.
   1. `npx supabase db push --remote --dry-run`. Só a T004 pode estar pendente.
   2. `npx supabase db push --remote`.
   3. Fazer as conferências do SQL da seção 2.
@@ -402,7 +402,13 @@ escolha guardada no aparelho.
      lib/supabase/tipos.ts`, pelo Git Bash, para sair em UTF-8 sem BOM.
   5. Rodar `npm run typecheck`.
   6. Confirmar que o site publicado continua funcionando.
-- [ ] T027 🙋 Publicar e rodar o `sync-postos`, conforme o quickstart, seção 3.
+  - **Registro (15/12/2026)**: aplicada com autorização. A restrição `precos_produto_check` foi
+    confirmada antes; depois, ela lista os seis. Postos com lista: 0. Edições: 102, todas
+    `{gasolina_comum}`. Coletas de `gasolina_comum`: **4.491** (a referência da FR-004 para a
+    T029). `postos_na_area` e `detalhe_posto` continuam lá. Tipos regenerados com o CLI 3.6.0
+    (também mudou o formato: `ComputedFields`, `lat`/`lng` como `never` nos inserts); typecheck
+    e 491 testes verdes.
+- [X] T027 🙋 Publicar e rodar o `sync-postos`, conforme o quickstart, seção 3.
   1. Fazer o deploy.
   2. Fazer duas chamadas seguidas. Na primeira, `atualizados ≈ 404` e `produtos_invalidos: 0`.
      Na segunda, `atualizados: 0`.
@@ -410,11 +416,22 @@ escolha guardada no aparelho.
      2, etanol ≈ 400, aditivada ≈ 307, gasolina comum ≈ 396, GNV ≈ 108; sem gasolina comum ≈ 8;
      lista vazia ≈ 0.
   4. Registrar as contagens aqui.
-- [ ] T028 🙋 Publicar o `sync-precos` e chamá-lo uma vez, conforme o quickstart, seção 4.
+  - **Registro (15/12/2026)**: publicado com autorização. As chamadas foram feitas pelo mesmo
+    `net.http_post` do cron, com a URL e o segredo lidos do Vault (o segredo não sai do banco).
+    - 1ª chamada: `200`, `lidos 1639`, `na_regiao 404`, `atualizados 404`, `produtos_invalidos
+      0`, `localizacao_invalida 1`.
+    - 2ª chamada: `200`, `atualizados 0`, `inalterados 404`.
+    - Postos ativos por combustível: diesel S10 374 · diesel S500 2 · etanol 400 · aditivada
+      307 · gasolina comum 396 · GNV 108. Sem gasolina comum: 8. Lista vazia: 0.
+- [X] T028 🙋 Publicar o `sync-precos` e chamá-lo uma vez, conforme o quickstart, seção 4.
   - A resposta tem de ser `200`, com `edicoes: []` ou com a edição nova e `por_combustivel`
     preenchido.
   - Registrar a resposta aqui.
-- [ ] T029 🙋 Recarregar o histórico, conforme o quickstart, seção 4. São **duas autorizações
+  - **Registro (15/12/2026)**: publicado com autorização e chamado uma vez pelo mesmo
+    `net.http_post` do cron. Resposta `200`: `{"ok":true,"fonte":"precos","edicoes":[],
+    "pendentes":0}`. O `sync-precos-diario` das 12:00 UTC já tinha rodado sem edição nova. A
+    primeira edição gravada pelo código novo vai ser conferida na T076 (SC-007).
+- [X] T029 🙋 Recarregar o histórico, conforme o quickstart, seção 4. São **duas autorizações
   separadas**.
   1. `--completar --dry-run`: conferir cerca de 57 semanas, `por_combustivel` nas faixas do
      quickstart e nenhum erro de download.
@@ -424,6 +441,27 @@ escolha guardada no aparelho.
      - conferir que cada combustível tem cerca de 12 meses (SC-009);
      - rodar `--completar` de novo, que não pode achar nenhuma edição incompleta (SC-008).
   4. Registrar o resumo aqui.
+  - **Simulação (15/12/2026)**, autorizada: 58 edições incompletas, todas `completaria`, nenhum
+    erro de download, `rejeitadas` 0 em todas. `ja_existentes` = a gasolina comum de cada semana,
+    e a soma dá **4.491**, a mesma contagem de `precos` (nenhuma gasolina comum nova). Gravaria
+    12.368 coletas. Médias por semana: aditivada 59,8 · etanol 72,9 · S10 56,2 · S500 0,3 (até 4)
+    · GNV 24,1. GLP ignorado na RMR: 3.279.
+    - Única semana fora da faixa: 01–07/02/2026, com GNV 0. O próprio arquivo da ANP tem só 56
+      linhas de GNV no país (343 na semana seguinte) e nenhuma na RMR; o parser não rejeitou nem
+      ignorou GNV. A semana fica sem preço de GNV, sem valor inventado (Princípio I).
+    - Antes da carga real, conferido: `postos_na_area` e `detalhe_posto` filtram
+      `produto = 'gasolina_comum'`, e o site não lê `precos` direto; o front da 001 não muda.
+  - **Carga (15/12/2026, 18:27 UTC)**, autorizada: 58 edições `concluida`, 12.368 gravadas,
+    4.491 `ja_existentes`, 0 rejeitadas, nenhum erro.
+    - FR-004: `gasolina_comum` em `precos` continua **4.491**; total 16.859 = 4.491 + 12.368.
+    - SC-009: de 03/11/2025 a 11/12/2026 em cada combustível (58 semanas; GNV 57, sem a de
+      01–07/02/2026; S500 em 10 semanas, 17 coletas). Edições: 58 `concluida` com os seis e 44
+      `fora_da_janela`.
+    - SC-008: o segundo `--completar` achou "nenhuma edição incompleta".
+    - O `detalhe_posto` publicado devolve só gasolina comum (posto 01457180000106: 49 coletas,
+      as 49 de gasolina comum, embora tenha cinco combustíveis no banco).
+    - Corrigido no script: `process.exit()` abortava o Node no Windows (assert do libuv) e
+      trocava o código de saída por 127; agora usa `process.exitCode`.
 
 **Checkpoint**: `npm run typecheck`, `npm run lint` e `npm test` verdes. Em produção, os seis
 combustíveis estão sendo gravados, os postos têm a lista de combustíveis, o histórico está
