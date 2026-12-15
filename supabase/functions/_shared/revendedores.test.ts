@@ -91,6 +91,20 @@ describe("parseRevendedor com os registros reais", () => {
   test("bandeira branca vem escrita como na fonte", () => {
     expect(valido(registro("01214408000129")).bandeira).toBe("BANDEIRA BRANCA");
   });
+
+  test("o posto traz os combustíveis que o cadastro diz que ele vende (R2)", () => {
+    expect(valido(registro("01457180000106"))).toMatchObject({
+      combustiveis: ["gasolina_comum", "gasolina_aditivada", "etanol", "diesel_s10", "gnv"],
+      produtosInvalidos: false,
+    });
+  });
+
+  test("todo posto válido da fixture tem a lista de produtos no formato", () => {
+    for (const r of envelope.data) {
+      const resultado = parseRevendedor(r);
+      if (resultado.tipo === "valido") expect(resultado.posto.produtosInvalidos).toBe(false);
+    }
+  });
 });
 
 describe("parseRevendedor com registros alterados em memória", () => {
@@ -118,6 +132,36 @@ describe("parseRevendedor com registros alterados em memória", () => {
     expect(parseRevendedor({ ...registro("00338804000103"), cnpj: "00338804000104" })).toEqual({
       tipo: "rejeitado",
       motivo: "cnpj_invalido",
+    });
+  });
+
+  describe("a lista produtos fora do formato não rejeita o posto (R2)", () => {
+    const base = () => registro("01457180000106");
+    const semProdutos = () => {
+      const r: Record<string, unknown> = base();
+      delete r.produtos;
+      return r;
+    };
+    const casos: [string, () => unknown][] = [
+      ["produtos ausente", semProdutos],
+      ["produtos que não é lista", () => ({ ...base(), produtos: "x" })],
+      ["item sem produto", () => ({ ...base(), produtos: [{ qtdeBicos: 4 }] })],
+      ["qtdeBicos negativo", () => ({ ...base(), produtos: [{ produto: "GASOLINA C COMUM", qtdeBicos: -1 }] })],
+      ["qtdeBicos em texto", () => ({ ...base(), produtos: [{ produto: "GASOLINA C COMUM", qtdeBicos: "4" }] })],
+    ];
+    for (const [nome, montar] of casos) {
+      test(`${nome}: válido, com combustiveis [] e produtosInvalidos`, () => {
+        expect(valido(montar())).toMatchObject({ combustiveis: [], produtosInvalidos: true });
+      });
+    }
+
+    test("lista vazia: válido, com combustiveis [] e sem produtosInvalidos", () => {
+      expect(valido({ ...base(), produtos: [] })).toMatchObject({ combustiveis: [], produtosInvalidos: false });
+    });
+
+    test("só GNV com 0 bicos: combustiveis [] e sem produtosInvalidos", () => {
+      const produtos = [{ produto: "GÁS NATURAL VEICULAR", tancagem: 0, unidMedidaTancagem: "m³", qtdeBicos: 0 }];
+      expect(valido({ ...base(), produtos })).toMatchObject({ combustiveis: [], produtosInvalidos: false });
     });
   });
 

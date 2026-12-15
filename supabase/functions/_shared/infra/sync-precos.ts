@@ -1,6 +1,7 @@
 /**
  * O que a Edge Function sync-precos faz (T036), sem depender do Deno. ÁREA SENSÍVEL (Princípio IX).
- * Contrato: specs/001-gas-price-map/contracts/edge-functions.md.
+ * Contrato: specs/001-gas-price-map/contracts/edge-functions.md, com as mudanças da 002 em
+ * specs/002-outros-combustiveis/contracts/edge-functions.md.
  */
 import { dataEmSaoPaulo, inicioDaJanela } from "../data-serial.ts";
 import { FormatoInesperadoError } from "../erros.ts";

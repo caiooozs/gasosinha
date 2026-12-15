@@ -6,7 +6,13 @@
  * Retomada (FR-022): a edição nasce `em_andamento` e só passa a `concluida` depois que todos os
  * preços foram gravados. Se a execução cair antes disso, a URL não entra em links_lpc e a próxima
  * execução retoma a edição. Os upserts podem se repetir sem efeito.
+ *
+ * Os seis combustíveis (feature 002): toda edição é concluída cobrindo os seis. Uma edição
+ * concluída pela 001, só com gasolina comum, é completada (`completar`, R4) pelo mesmo caminho da
+ * retomada, sem checar a janela: as coletas já gravadas contam como existentes, e nada é apagado
+ * nem alterado (FR-004).
  */
+import { COMBUSTIVEIS, type Combustivel } from "../combustiveis.ts";
 import type { Periodo } from "../data-serial.ts";
 import { classificarLote, decidirEdicao } from "../lote-precos.ts";
 import { parseArquivoLpc } from "../lpc.ts";
@@ -23,6 +29,10 @@ export type ContagensEdicao = {
   rejeitadas: number;
   sem_posto: number;
   motivos: Record<string, number>;
+  /** Linhas válidas de cada combustível no arquivo (gravadas mais já existentes). */
+  por_combustivel: Record<Combustivel, number>;
+  /** Linhas da RMR de produtos fora dos seis, por nome (R1 da 002). */
+  ignoradas_na_regiao: Record<string, number>;
 };
 
 export type ResultadoIngestao =
@@ -79,7 +89,7 @@ export async function ingerirArquivoLpc(
     return { situacao: "fora_da_janela", periodo, linhas: arquivo.linhas };
   }
 
-  // Edição nova ou retomada.
+  // Edição nova, retomada ou completada: o mesmo caminho.
   const id = (edicao as EdicaoRegistrada).id;
   const cnpjs = [...new Set(arquivo.validas.map((v) => v.cnpj))];
   const [existentes, cadastrados] = await Promise.all([
@@ -88,7 +98,14 @@ export async function ingerirArquivoLpc(
   ]);
   const lote = classificarLote(arquivo.validas, existentes, cadastrados);
   const gravadas = await banco.gravarPrecos(
-    lote.novas.map((v) => ({ cnpj: v.cnpj, dataColeta: v.dataColeta, preco: v.preco, fonte: FONTE_PRECOS, edicaoId: id })),
+    lote.novas.map((v) => ({
+      cnpj: v.cnpj,
+      combustivel: v.combustivel,
+      dataColeta: v.dataColeta,
+      preco: v.preco,
+      fonte: FONTE_PRECOS,
+      edicaoId: id,
+    })),
   );
 
   const motivos: Record<string, number> = {};
@@ -102,9 +119,11 @@ export async function ingerirArquivoLpc(
     rejeitadas: arquivo.rejeitadas.length + lote.conflitos.length,
     sem_posto: lote.semPosto,
     motivos,
+    por_combustivel: arquivo.porCombustivel,
+    ignoradas_na_regiao: arquivo.ignoradasNaRegiao,
   };
 
-  await banco.concluirEdicao(id, contagens, em);
+  await banco.concluirEdicao(id, contagens, em, COMBUSTIVEIS);
   await banco.registrarLink(url, id, "concluida", em);
   return { situacao: "concluida", periodo, contagens };
 }

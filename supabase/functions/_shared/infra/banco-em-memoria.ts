@@ -1,9 +1,11 @@
 /**
  * Banco em memória, só para os testes da orquestração. Reproduz as regras que importam do banco
- * real: as chaves únicas (período da edição, posto + produto + data do preço, URL do link) e o
- * `on conflict do nothing` dos preços.
+ * real: as chaves únicas (período da edição, posto + produto + data do preço, URL do link), o
+ * `on conflict do nothing` dos preços e os defaults da migration A1 da 002 (`postos.combustiveis`
+ * = {} e `edicoes_lpc.combustiveis` = {gasolina_comum}).
  */
 import type { EstadoFonte, Fonte } from "../alerta.ts";
+import { cobreOsSeis } from "../combustiveis.ts";
 import type { Periodo } from "../data-serial.ts";
 import type { ColetaExistente, StatusEdicao } from "../lote-precos.ts";
 import { canonicalizarPreco } from "../preco.ts";
@@ -23,8 +25,12 @@ const paraGravado = (p: PostoNormalizado): PostoGravado => ({
   localizacao: p.localizacao,
   acuraciaEstimada: p.acuraciaEstimada,
   origemLocalizacao: p.origemLocalizacao,
+  combustiveis: [...p.combustiveis],
   ativo: true,
 });
+
+/** O default de `edicoes_lpc.combustiveis` na migration A1. */
+const COMBUSTIVEIS_PADRAO_EDICAO = ["gasolina_comum"];
 
 export type EdicaoEmMemoria = {
   id: number;
@@ -34,6 +40,7 @@ export type EdicaoEmMemoria = {
   status: StatusEdicao;
   processadaEm: string | null;
   contagens: Record<string, unknown> | null;
+  combustiveis: string[];
 };
 
 export type ColetaEmMemoria = NovaColeta;
@@ -89,29 +96,52 @@ export function criarBancoEmMemoria() {
     },
     async buscarEdicao(periodo) {
       const e = dados.edicoes.find((x) => mesmoPeriodo(x.periodo, periodo));
-      return e ? { id: e.id, status: e.status } : null;
+      return e ? { id: e.id, status: e.status, combustiveis: [...e.combustiveis] } : null;
     },
     async criarEdicao({ periodo, url, sha256 }) {
       dados.antesDeCriarEdicao?.(periodo);
       if (dados.edicoes.some((x) => mesmoPeriodo(x.periodo, periodo))) return null;
-      const e: EdicaoEmMemoria = { id: proximoId++, periodo, url, sha256, status: "em_andamento", processadaEm: null, contagens: null };
+      const e: EdicaoEmMemoria = {
+        id: proximoId++,
+        periodo,
+        url,
+        sha256,
+        status: "em_andamento",
+        processadaEm: null,
+        contagens: null,
+        combustiveis: [...COMBUSTIVEIS_PADRAO_EDICAO],
+      };
       dados.edicoes.push(e);
-      return { id: e.id, status: e.status };
+      return { id: e.id, status: e.status, combustiveis: [...e.combustiveis] };
     },
     async registrarEdicaoForaDaJanela({ periodo, url, sha256, contagens, em }) {
       let e = dados.edicoes.find((x) => mesmoPeriodo(x.periodo, periodo));
       if (!e) {
-        e = { id: proximoId++, periodo, url, sha256, status: "fora_da_janela", processadaEm: em, contagens };
+        e = {
+          id: proximoId++,
+          periodo,
+          url,
+          sha256,
+          status: "fora_da_janela",
+          processadaEm: em,
+          contagens,
+          combustiveis: [...COMBUSTIVEIS_PADRAO_EDICAO],
+        };
         dados.edicoes.push(e);
       } else {
         Object.assign(e, { url, sha256, status: "fora_da_janela", processadaEm: em, contagens });
       }
       return e.id;
     },
-    async concluirEdicao(id, contagens, em) {
+    async concluirEdicao(id, contagens, em, combustiveis) {
       const e = dados.edicoes.find((x) => x.id === id);
       if (!e) throw new Error(`edição ${id} não existe`);
-      Object.assign(e, { status: "concluida", processadaEm: em, contagens });
+      Object.assign(e, { status: "concluida", processadaEm: em, contagens, combustiveis: [...combustiveis] });
+    },
+    async edicoesIncompletas() {
+      return dados.edicoes
+        .filter((e) => e.status === "concluida" && !cobreOsSeis(e.combustiveis))
+        .map((e) => ({ id: e.id, url: e.url, periodo: e.periodo, combustiveis: [...e.combustiveis] }));
     },
     async registrarLink(url, edicaoId, resultado) {
       dados.links.set(url, { edicaoId, resultado });
@@ -123,7 +153,7 @@ export function criarBancoEmMemoria() {
         .map((p) => {
           const preco = canonicalizarPreco(p.preco);
           if (!preco.ok) throw new Error(`preço gravado fora do formato: ${p.preco}`);
-          return { cnpj: p.cnpj, dataColeta: p.dataColeta, precoMilesimos: preco.milesimos };
+          return { cnpj: p.cnpj, combustivel: p.combustivel, dataColeta: p.dataColeta, precoMilesimos: preco.milesimos };
         });
     },
     async cnpjsCadastrados(cnpjs) {
@@ -132,7 +162,9 @@ export function criarBancoEmMemoria() {
     async gravarPrecos(coletas) {
       let gravadas = 0;
       for (const c of coletas) {
-        if (dados.precos.some((p) => p.cnpj === c.cnpj && p.dataColeta === c.dataColeta)) continue;
+        if (dados.precos.some((p) => p.cnpj === c.cnpj && p.combustivel === c.combustivel && p.dataColeta === c.dataColeta)) {
+          continue;
+        }
         dados.precos.push(c);
         gravadas++;
       }

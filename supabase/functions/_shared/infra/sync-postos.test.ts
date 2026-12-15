@@ -66,11 +66,21 @@ describe("executarSyncPostos: sincronização", () => {
         inalterados: 0,
         rejeitados: 0,
         localizacao_invalida: 1,
+        produtos_invalidos: 0,
         desativados: 0,
         reativados: 0,
       },
     });
     expect(dados.postos.size).toBe(daRmr.length);
+    // A lista de combustíveis do cadastro é gravada com o posto (R2 da 002).
+    expect(dados.postos.get("01457180000106")?.posto.combustiveis).toEqual([
+      "gasolina_comum",
+      "gasolina_aditivada",
+      "etanol",
+      "diesel_s10",
+      "gnv",
+    ]);
+    expect([...dados.postos.values()].every((p) => p.posto.combustiveis.length > 0)).toBe(true);
     expect(fetchFn).toHaveBeenCalledWith("https://api.teste/v1/combustivel?uf=PE&numeropagina=1", {
       headers: { "User-Agent": "Gasosinha/1.0 (+https://gasosinha.example)", Accept: "application/json" },
     });
@@ -86,6 +96,26 @@ describe("executarSyncPostos: sincronização", () => {
     const r = await executarSyncPostos(POST, deps(fetchCom(envelope)));
     expect(r.corpo).toMatchObject({ inseridos: 0, atualizados: 0, inalterados: daRmr.length, desativados: 0, reativados: 0 });
     expect(dados.escritas.gravarPostos).toBe(escritasAntes);
+  });
+
+  test("primeira execução depois da migration A1: os postos com a lista vazia são atualizados uma vez", async () => {
+    const { dados, deps } = preparar();
+    await executarSyncPostos(POST, deps(fetchCom(envelope)));
+    // Como a migration A1 deixa os postos da 001: combustiveis = {}.
+    for (const r of dados.postos.values()) r.posto = { ...r.posto, combustiveis: [] };
+    const r1 = await executarSyncPostos(POST, deps(fetchCom(envelope)));
+    expect(r1.corpo).toMatchObject({ atualizados: daRmr.length, inalterados: 0 });
+    const r2 = await executarSyncPostos(POST, deps(fetchCom(envelope)));
+    expect(r2.corpo).toMatchObject({ atualizados: 0, inalterados: daRmr.length });
+  });
+
+  test("a lista produtos fora do formato conta em produtos_invalidos, e o posto continua válido", async () => {
+    const { dados, deps } = preparar();
+    const alvo = daRmr[0].cnpj;
+    const registros = envelope.data.map((r) => (r.cnpj === alvo ? { ...r, produtos: "x" } : r));
+    const r = await executarSyncPostos(POST, deps(fetchCom(comRegistros(registros))));
+    expect(r.corpo).toMatchObject({ produtos_invalidos: 1, rejeitados: 0, inseridos: daRmr.length });
+    expect(dados.postos.get(alvo)?.posto.combustiveis).toEqual([]);
   });
 
   test("posto que some do retrato é desativado; quando volta, é reativado", async () => {

@@ -8,6 +8,7 @@ import {
   formatarPercentual,
   formatarPercentualSemSinal,
   formatarPreco,
+  formatarPrecoAcessivel,
   formatarVariacao,
   formatarVariacaoCurta,
   hojeEmSaoPaulo,
@@ -26,6 +27,25 @@ describe("moeda", () => {
 
   test("3 casas quando a fonte trouxe 3", () => {
     expect(formatarPreco(6599)).toBe(`${R$}6,599`);
+  });
+
+  test("por litro, sem sufixo, como na 001", () => {
+    expect(formatarPreco(6590, "litro")).toBe(`${R$}6,59`);
+  });
+
+  test("por m³, com o sufixo /m³ (GNV, R9)", () => {
+    expect(formatarPreco(4890, "m3")).toBe(`${R$}4,89/m³`);
+    expect(formatarPreco(6599, "m3")).toBe(`${R$}6,599/m³`);
+  });
+});
+
+describe("moeda acessível", () => {
+  test("por m³, diz 'por metro cúbico'", () => {
+    expect(formatarPrecoAcessivel(4890, "m3")).toBe(`${R$}4,89 por metro cúbico`);
+  });
+
+  test("por litro, igual ao preço visível", () => {
+    expect(formatarPrecoAcessivel(6590, "litro")).toBe(`${R$}6,59`);
   });
 });
 
@@ -100,6 +120,24 @@ describe("variação", () => {
       `${R$}0,00 (0,0%) desde 13/10/2026`,
     );
   });
+
+  const gnv = { diferencaMilesimos: 100, percentual: 2.1, desde: "2026-10-13" };
+
+  test("por m³, a diferença com R$ leva o sufixo /m³ (R9)", () => {
+    expect(formatarVariacao(gnv, { unidade: "m3" })).toBe(`+${R$}0,10/m³ (+2,1%) desde 13/10/2026`);
+  });
+
+  test("por m³ e acessível, diz 'por metro cúbico'", () => {
+    expect(formatarVariacao(gnv, { unidade: "m3", acessivel: true })).toBe(
+      `+${R$}0,10 por metro cúbico (+2,1%) desde 13/10/2026`,
+    );
+  });
+
+  test("sem opções ou por litro, o texto da 001, sem sufixo", () => {
+    expect(formatarVariacao(gnv)).toBe(`+${R$}0,10 (+2,1%) desde 13/10/2026`);
+    expect(formatarVariacao(gnv, { unidade: "litro" })).toBe(`+${R$}0,10 (+2,1%) desde 13/10/2026`);
+    expect(formatarVariacao(gnv, { unidade: "litro", acessivel: true })).toBe(`+${R$}0,10 (+2,1%) desde 13/10/2026`);
+  });
 });
 
 describe("partes da moeda", () => {
@@ -110,6 +148,11 @@ describe("partes da moeda", () => {
 
   test("texto sem o símbolo volta inteiro no valor", () => {
     expect(separarMoeda("6,59")).toEqual({ simbolo: null, valor: "6,59" });
+  });
+
+  test("o sufixo /m³ fica junto do valor", () => {
+    expect(separarMoeda(`${R$}4,89/m³`)).toEqual({ simbolo: "R$", valor: "4,89/m³" });
+    expect(separarMoeda(formatarPreco(4890, "m3"))).toEqual({ simbolo: "R$", valor: "4,89/m³" });
   });
 });
 

@@ -1,7 +1,8 @@
 /**
  * O que a Edge Function sync-postos faz (T035), sem depender do Deno: recebe o banco, o ambiente e
  * o fetch por parâmetro, para ser testada. ÁREA SENSÍVEL (Princípio IX).
- * Contrato: specs/001-gas-price-map/contracts/edge-functions.md.
+ * Contrato: specs/001-gas-price-map/contracts/edge-functions.md, com as mudanças da 002 em
+ * specs/002-outros-combustiveis/contracts/edge-functions.md.
  */
 import { FormatoInesperadoError } from "../erros.ts";
 import { planejarSincronizacaoPostos } from "../retrato-postos.ts";
@@ -97,6 +98,8 @@ export async function executarSyncPostos(
       inalterados: plano.inalterados.length,
       rejeitados,
       localizacao_invalida: recebidos.filter((p) => p.localizacaoInvalida).length,
+      // A lista `produtos` veio fora do formato: o posto entra com combustiveis = [] (R2 da 002).
+      produtos_invalidos: recebidos.filter((p) => p.produtosInvalidos).length,
       desativados: plano.desativar.length,
       reativados: plano.reativar.length,
     };

@@ -7,6 +7,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EstadoFonte, Fonte } from "../alerta.ts";
+import { COMBUSTIVEIS, type Combustivel } from "../combustiveis.ts";
 import type { Periodo } from "../data-serial.ts";
 import type { ColetaExistente, StatusEdicao } from "../lote-precos.ts";
 import { canonicalizarPreco } from "../preco.ts";
@@ -22,9 +23,18 @@ export type Execucao = {
   contagens: Record<string, unknown> | null;
 };
 
-export type EdicaoRegistrada = { id: number; status: StatusEdicao };
+export type EdicaoRegistrada = { id: number; status: StatusEdicao; combustiveis: string[] };
+/** Uma edição concluída que não cobre os seis combustíveis (a recarga `--completar` a completa). */
+export type EdicaoIncompleta = { id: number; url: string; periodo: Periodo; combustiveis: string[] };
 export type ResultadoLink = "concluida" | "ja_processada" | "fora_da_janela";
-export type NovaColeta = { cnpj: string; dataColeta: string; preco: string; fonte: string; edicaoId: number };
+export type NovaColeta = {
+  cnpj: string;
+  combustivel: Combustivel;
+  dataColeta: string;
+  preco: string;
+  fonte: string;
+  edicaoId: number;
+};
 
 export interface BancoGasosinha {
   lerEstadoFontes(): Promise<EstadoFonte[]>;
@@ -48,7 +58,10 @@ export interface BancoGasosinha {
     contagens: Record<string, unknown>;
     em: string;
   }): Promise<number>;
-  concluirEdicao(id: number, contagens: Record<string, unknown>, em: string): Promise<void>;
+  /** Conclui a edição e grava os combustíveis que ela passou a cobrir. */
+  concluirEdicao(id: number, contagens: Record<string, unknown>, em: string, combustiveis: readonly string[]): Promise<void>;
+  /** As edições `concluida` cujo `combustiveis` não contém os seis. */
+  edicoesIncompletas(): Promise<EdicaoIncompleta[]>;
   registrarLink(url: string, edicaoId: number, resultado: ResultadoLink, em: string): Promise<void>;
   coletasExistentes(cnpjs: readonly string[], periodo: Periodo): Promise<ColetaExistente[]>;
   cnpjsCadastrados(cnpjs: readonly string[]): Promise<Set<string>>;
@@ -65,7 +78,6 @@ export interface BancoGasosinha {
 
 const LOTE = 500;
 const PAGINA = 1000; // o PostgREST devolve no máximo 1000 linhas por consulta
-const PRODUTO = "gasolina_comum";
 
 function emLotes<T>(itens: readonly T[], tamanho: number): T[][] {
   const lotes: T[][] = [];
@@ -99,8 +111,15 @@ type LinhaPosto = {
   lng: number | null;
   acuracia_estimada: string | null;
   origem_localizacao: string | null;
+  combustiveis: string[];
   ativo: boolean;
 };
+
+const ehCombustivel = (c: string): c is Combustivel => (COMBUSTIVEIS as readonly string[]).includes(c);
+
+/** A lista gravada já é validada pelo check da migration A1; aqui só se mantém a ordem fixa. */
+const lerListaCombustiveis = (lista: readonly string[] | null): Combustivel[] =>
+  COMBUSTIVEIS.filter((c) => (lista ?? []).includes(c));
 
 export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
   async function lerTudo<T>(consulta: (de: number, ate: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, operacao: string): Promise<T[]> {
@@ -196,7 +215,7 @@ export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
     async buscarEdicao(periodo) {
       const { data, error } = await cliente
         .from("edicoes_lpc")
-        .select("id, status")
+        .select("id, status, combustiveis")
         .eq("periodo_inicio", periodo.inicio)
         .eq("periodo_fim", periodo.fim)
         .maybeSingle();
@@ -211,7 +230,7 @@ export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
           { periodo_inicio: periodo.inicio, periodo_fim: periodo.fim, url, sha256, status: "em_andamento" },
           { onConflict: "periodo_inicio,periodo_fim", ignoreDuplicates: true },
         )
-        .select("id, status");
+        .select("id, status, combustiveis");
       checar(error, "criar edição");
       return ((data ?? []) as EdicaoRegistrada[])[0] ?? null;
     },
@@ -237,12 +256,39 @@ export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
       return (data as { id: number }).id;
     },
 
-    async concluirEdicao(id, contagens, em) {
+    async concluirEdicao(id, contagens, em, combustiveis) {
       const { error } = await cliente
         .from("edicoes_lpc")
-        .update({ status: "concluida", processada_em: em, contagens })
+        .update({ status: "concluida", processada_em: em, contagens, combustiveis })
         .eq("id", id);
       checar(error, "concluir edição");
+    },
+
+    async edicoesIncompletas() {
+      // "Não contém os seis" = not (combustiveis @> '{os seis}'), pelo operador cs do PostgREST.
+      const linhas = await lerTudo<{
+        id: number;
+        url: string;
+        periodo_inicio: string;
+        periodo_fim: string;
+        combustiveis: string[];
+      }>(
+        (de, ate) =>
+          cliente
+            .from("edicoes_lpc")
+            .select("id, url, periodo_inicio, periodo_fim, combustiveis")
+            .eq("status", "concluida")
+            .not("combustiveis", "cs", `{${COMBUSTIVEIS.join(",")}}`)
+            .order("periodo_inicio")
+            .range(de, ate),
+        "ler edições incompletas",
+      );
+      return linhas.map((l) => ({
+        id: l.id,
+        url: l.url,
+        periodo: { inicio: l.periodo_inicio, fim: l.periodo_fim },
+        combustiveis: l.combustiveis,
+      }));
     },
 
     async registrarLink(url, edicaoId, resultado, em) {
@@ -257,16 +303,16 @@ export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
       for (const lote of emLotes(cnpjs, 200)) {
         const { data, error } = await cliente
           .from("precos")
-          .select("cnpj, data_coleta, preco")
-          .eq("produto", PRODUTO)
+          .select("cnpj, produto, data_coleta, preco")
           .in("cnpj", lote)
           .gte("data_coleta", periodo.inicio)
           .lte("data_coleta", periodo.fim);
         checar(error, "ler coletas existentes");
-        for (const l of (data ?? []) as { cnpj: string; data_coleta: string; preco: number | string }[]) {
+        for (const l of (data ?? []) as { cnpj: string; produto: string; data_coleta: string; preco: number | string }[]) {
           const preco = canonicalizarPreco(String(l.preco));
           if (!preco.ok) throw new Error(`banco: preço gravado fora do formato: ${l.cnpj} ${l.data_coleta}`);
-          coletas.push({ cnpj: l.cnpj, dataColeta: l.data_coleta, precoMilesimos: preco.milesimos });
+          if (!ehCombustivel(l.produto)) throw new Error(`banco: produto gravado desconhecido: ${l.produto}`);
+          coletas.push({ cnpj: l.cnpj, combustivel: l.produto, dataColeta: l.data_coleta, precoMilesimos: preco.milesimos });
         }
       }
       return coletas;
@@ -290,7 +336,7 @@ export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
           .upsert(
             lote.map((c) => ({
               cnpj: c.cnpj,
-              produto: PRODUTO,
+              produto: c.combustivel,
               data_coleta: c.dataColeta,
               preco: c.preco,
               fonte: c.fonte,
@@ -311,7 +357,7 @@ export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
           cliente
             .from("postos")
             .select(
-              "cnpj, razao_social, bandeira, endereco, bairro, cep, municipio, uf, lat, lng, acuracia_estimada, origem_localizacao, ativo",
+              "cnpj, razao_social, bandeira, endereco, bairro, cep, municipio, uf, lat, lng, acuracia_estimada, origem_localizacao, combustiveis, ativo",
             )
             .order("cnpj")
             .range(de, ate),
@@ -329,6 +375,7 @@ export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
         localizacao: l.lat !== null && l.lng !== null ? { lat: l.lat, lng: l.lng } : null,
         acuraciaEstimada: l.acuracia_estimada,
         origemLocalizacao: l.origem_localizacao,
+        combustiveis: lerListaCombustiveis(l.combustiveis),
         ativo: l.ativo,
       }));
     },
@@ -348,6 +395,7 @@ export function criarBancoSupabase(cliente: SupabaseClient): BancoGasosinha {
             localizacao: p.localizacao ? `SRID=4326;POINT(${p.localizacao.lng} ${p.localizacao.lat})` : null,
             acuracia_estimada: p.acuraciaEstimada,
             origem_localizacao: p.origemLocalizacao,
+            combustiveis: p.combustiveis,
             ativo: true,
             desativado_em: null,
             atualizado_em: em,

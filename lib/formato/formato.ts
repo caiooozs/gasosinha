@@ -41,10 +41,28 @@ function partes(data: DataISO): [number, number, number] {
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
-/** Preço em milésimos de real: 6590 → "R$ 6,59"; 6599 → "R$ 6,599" (3 casas só quando a fonte trouxe 3). */
-export function formatarPreco(milesimos: number): string {
+/** A unidade do preço: o litro (sem sufixo, como na 001) ou o m³ do GNV (R9 da 002). */
+export type UnidadePreco = "litro" | "m3";
+
+const SUFIXO_M3 = "/m³";
+const POR_METRO_CUBICO = " por metro cúbico";
+
+function moeda(milesimos: number): string {
   const formato = milesimos % 10 === 0 ? moedaDuasCasas : moedaTresCasas;
   return formato.format(milesimos / 1000);
+}
+
+/**
+ * Preço em milésimos de real: 6590 → "R$ 6,59"; 6599 → "R$ 6,599" (3 casas só quando a fonte
+ * trouxe 3). Por m³: 4890 → "R$ 4,89/m³".
+ */
+export function formatarPreco(milesimos: number, unidade: UnidadePreco = "litro"): string {
+  return unidade === "m3" ? `${moeda(milesimos)}${SUFIXO_M3}` : moeda(milesimos);
+}
+
+/** O preço para leitores de tela: por m³, "R$ 4,89 por metro cúbico"; por litro, igual ao visível. */
+export function formatarPrecoAcessivel(milesimos: number, unidade: UnidadePreco): string {
+  return unidade === "m3" ? `${moeda(milesimos)}${POR_METRO_CUBICO}` : moeda(milesimos);
 }
 
 /**
@@ -118,11 +136,20 @@ export function formatarDiferencaCurta(milesimos: number): string {
   return `${milesimos > 0 ? "+" : MENOS}${texto}`;
 }
 
-/** "+R$ 0,10 (+1,5%) desde 13/10/2026"; "−R$ 0,20 (−3,0%) desde …"; "R$ 0,00 (0,0%) desde …". */
-export function formatarVariacao(variacao: { diferencaMilesimos: number; percentual: number; desde: DataISO }): string {
+/**
+ * "+R$ 0,10 (+1,5%) desde 13/10/2026"; "−R$ 0,20 (−3,0%) desde …"; "R$ 0,00 (0,0%) desde …".
+ * Por m³, a diferença com "R$" leva o sufixo ("+R$ 0,10/m³ (+2,1%) desde …"), e a versão
+ * acessível diz "por metro cúbico" (R9 da 002).
+ */
+export function formatarVariacao(
+  variacao: { diferencaMilesimos: number; percentual: number; desde: DataISO },
+  { unidade = "litro", acessivel = false }: { unidade?: UnidadePreco; acessivel?: boolean } = {},
+): string {
   const { diferencaMilesimos, percentual, desde } = variacao;
   const sinal = diferencaMilesimos > 0 ? "+" : diferencaMilesimos < 0 ? MENOS : "";
-  return `${sinal}${formatarPreco(Math.abs(diferencaMilesimos))} (${formatarPercentual(percentual)}) desde ${formatarData(desde)}`;
+  const diferenca = Math.abs(diferencaMilesimos);
+  const valor = acessivel ? formatarPrecoAcessivel(diferenca, unidade) : formatarPreco(diferenca, unidade);
+  return `${sinal}${valor} (${formatarPercentual(percentual)}) desde ${formatarData(desde)}`;
 }
 
 /**

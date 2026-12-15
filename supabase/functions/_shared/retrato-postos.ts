@@ -5,7 +5,7 @@
 import type { PostoNormalizado } from "./schemas.ts";
 
 /** Os dados de um posto como estão gravados, mais a situação. */
-export type PostoGravado = Omit<PostoNormalizado, "localizacaoInvalida"> & { ativo: boolean };
+export type PostoGravado = Omit<PostoNormalizado, "localizacaoInvalida" | "produtosInvalidos"> & { ativo: boolean };
 
 export type PlanoSincronizacao = {
   /** O retrato tem pelo menos 80% dos ativos gravados (os novos não contam). */
@@ -29,6 +29,10 @@ function mesmaLocalizacao(a: PostoNormalizado["localizacao"], b: PostoNormalizad
   return emMicrograus(a.lat) === emMicrograus(b.lat) && emMicrograus(a.lng) === emMicrograus(b.lng);
 }
 
+// As duas listas vêm na ordem fixa: a comparação elemento a elemento não vê diferença falsa.
+const mesmosCombustiveis = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((c, i) => c === b[i]);
+
 function mesmosDados(g: PostoGravado, r: PostoNormalizado): boolean {
   return (
     g.razaoSocial === r.razaoSocial &&
@@ -40,7 +44,8 @@ function mesmosDados(g: PostoGravado, r: PostoNormalizado): boolean {
     g.uf === r.uf &&
     g.acuraciaEstimada === r.acuraciaEstimada &&
     g.origemLocalizacao === r.origemLocalizacao &&
-    mesmaLocalizacao(g.localizacao, r.localizacao)
+    mesmaLocalizacao(g.localizacao, r.localizacao) &&
+    mesmosCombustiveis(g.combustiveis, r.combustiveis)
   );
 }
 

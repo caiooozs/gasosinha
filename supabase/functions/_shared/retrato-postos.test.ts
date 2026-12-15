@@ -15,12 +15,15 @@ const recebido = (cnpj: string, extra: Partial<PostoNormalizado> = {}): PostoNor
   localizacaoInvalida: false,
   acuraciaEstimada: "4",
   origemLocalizacao: "Agente de fiscalização da ANP",
+  combustiveis: ["gasolina_comum", "etanol"],
+  produtosInvalidos: false,
   ...extra,
 });
 
 const gravado = (cnpj: string, ativo = true, extra: Partial<PostoNormalizado> = {}): PostoGravado => {
-  const { localizacaoInvalida, ...dados } = recebido(cnpj, extra);
+  const { localizacaoInvalida, produtosInvalidos, ...dados } = recebido(cnpj, extra);
   void localizacaoInvalida; // não é gravada
+  void produtosInvalidos; // só entra na contagem da execução
   return { ...dados, ativo };
 };
 
@@ -50,6 +53,28 @@ describe("planejarSincronizacaoPostos", () => {
       ],
     );
     expect(plano.atualizar.map((p) => p.cnpj)).toEqual(["1", "2", "3"]);
+  });
+
+  test("a lista de combustíveis diferente vai para atualizar; a mesma lista, para inalterados", () => {
+    const plano = planejarSincronizacaoPostos(
+      [gravado("1"), gravado("2")],
+      [recebido("1", { combustiveis: ["gasolina_comum", "etanol", "gnv"] }), recebido("2")],
+    );
+    expect(plano.atualizar.map((p) => p.cnpj)).toEqual(["1"]);
+    expect(plano.inalterados).toEqual(["2"]);
+  });
+
+  test("primeira execução depois da migration A1: gravado com [] e recebido com a lista vai para atualizar", () => {
+    const plano = planejarSincronizacaoPostos([gravado("1", true, { combustiveis: [] })], [recebido("1")]);
+    expect(plano.atualizar.map((p) => p.cnpj)).toEqual(["1"]);
+  });
+
+  test("a mesma lista vazia dos dois lados fica inalterada", () => {
+    const plano = planejarSincronizacaoPostos(
+      [gravado("1", true, { combustiveis: [] })],
+      [recebido("1", { combustiveis: [] })],
+    );
+    expect(plano.inalterados).toEqual(["1"]);
   });
 
   test("posto ativo ausente do retrato vai para desativar", () => {

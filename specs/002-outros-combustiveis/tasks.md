@@ -125,7 +125,7 @@ escolha guardada no aparelho.
 
 ### Banco 🔒
 
-- [ ] T004 🔒 Criar `supabase/migrations/20261215120000_combustiveis.sql` (migration A1), com um cabeçalho igual
+- [X] T004 🔒 Criar `supabase/migrations/20261215120000_combustiveis.sql` (migration A1), com um cabeçalho igual
   ao das migrations da 001 ("ÁREA SENSÍVEL (Princípio IX): só entra depois de revisão humana") e
   o link para `specs/002-outros-combustiveis/data-model.md`.
   1. **`precos`**:
@@ -149,7 +149,7 @@ escolha guardada no aparelho.
 
 ### Testes primeiro: combustíveis, formatação e ingestão (devem falhar)
 
-- [ ] T005 [P] 🔒 Escrever `supabase/functions/_shared/combustiveis.test.ts`.
+- [X] T005 [P] 🔒 Escrever `supabase/functions/_shared/combustiveis.test.ts`.
   - **`COMBUSTIVEIS`**: os seis ids, na ordem fixa.
   - **`combustivelDoLpc(produto: string): Combustivel | null`**:
     - os seis nomes exatos do LPC (`GASOLINA COMUM` → `gasolina_comum`, …, `GNV` → `gnv`), com
@@ -170,7 +170,7 @@ escolha guardada no aparelho.
     - o primeiro registro real de `fixtures/revendedores-pe-amostra.json` (CNPJ
       `01457180000106`) → `['gasolina_comum', 'gasolina_aditivada', 'etanol', 'diesel_s10',
       'gnv']`.
-- [ ] T006 [P] Escrever `features/combustiveis/domain/combustiveis.test.ts`.
+- [X] T006 [P] Escrever `features/combustiveis/domain/combustiveis.test.ts`.
   - **`COMBUSTIVEIS`**: em cada item, `id`, `nome` (exatamente "Gasolina comum", "Gasolina
     aditivada", "Etanol", "Diesel S10", "Diesel S500" e "GNV", FR-022), `nomeEmFrase` ("gasolina
     comum", "gasolina aditivada", "etanol", "diesel S10", "diesel S500" e "GNV") e `unidade`
@@ -185,7 +185,7 @@ escolha guardada no aparelho.
   - **Paridade**, no mesmo arquivo: importa a lista de ids de
     `supabase/functions/_shared/combustiveis.ts` (só no teste) e confere que é igual à do front,
     na mesma ordem.
-- [ ] T007 [P] Acrescentar a `lib/formato/formato.test.ts`:
+- [X] T007 [P] Acrescentar a `lib/formato/formato.test.ts`:
   - `formatarPreco(4890, 'm3')` → `'R$ 4,89/m³'`, com o espaço não separável depois de `R$`;
   - `formatarPreco(6599, 'm3')` → `'R$ 6,599/m³'`;
   - `formatarPreco(6590)` e `formatarPreco(6590, 'litro')` → `'R$ 6,59'`, como hoje;
@@ -198,7 +198,7 @@ escolha guardada no aparelho.
     desde 13/10/2026'`;
   - `formatarVariacao(v)`, sem opções, e `formatarVariacao(v, { unidade: 'litro' })` → o texto da
     001, sem sufixo.
-- [ ] T008 [P] 🔒 Atualizar `supabase/functions/_shared/lpc.test.ts`.
+- [X] T008 [P] 🔒 Atualizar `supabase/functions/_shared/lpc.test.ts`.
   - **No describe "recorte real"**:
     - as linhas `rmr_etanol` e `rmr_gasolina_aditivada` do `lpc-amostra.xlsx` passam a ser
       **válidas**, com `combustivel` = `etanol` e `gasolina_aditivada`;
@@ -220,7 +220,7 @@ escolha guardada no aparelho.
     - o mesmo combustível com o mesmo preço → uma só;
     - uma linha da RMR `DIESEL S500` montada → válida;
     - o produto `ETANOL HIDRATADO` na RMR → em `ignoradasNaRegiao`, sem rejeição.
-- [ ] T009 [P] 🔒 Atualizar `supabase/functions/_shared/revendedores.test.ts`.
+- [X] T009 [P] 🔒 Atualizar `supabase/functions/_shared/revendedores.test.ts`.
   - **Registros reais da fixture**: o `posto` ganha `combustiveis` (o primeiro registro → os
     cinco do T005) e `produtosInvalidos: false`. Ajuste as igualdades profundas existentes.
   - **Em cópias em memória**, o registro continua `{ tipo: 'valido' }` em todos estes casos:
@@ -230,7 +230,7 @@ escolha guardada no aparelho.
     - `qtdeBicos: -1` ou `qtdeBicos: '4'` (texto) → `[]` e `true`;
     - `produtos: []` → `[]` e `false`;
     - só GNV com 0 bicos → `[]` e `false`.
-- [ ] T010 [P] 🔒 Atualizar `supabase/functions/_shared/lote-precos.test.ts`.
+- [X] T010 [P] 🔒 Atualizar `supabase/functions/_shared/lote-precos.test.ts`.
   - **`classificarLote`**: as linhas e as `ColetaExistente` têm `combustivel`.
     - Uma coleta gravada de `gasolina_comum` não bloqueia a linha de `etanol` do mesmo CNPJ e
       data: ela vai para `novas`.
@@ -243,14 +243,14 @@ escolha guardada no aparelho.
     - `fora_da_janela` → `'ja_processada'`;
     - `null` com o período antes da janela → `'fora_da_janela'`;
     - `null` dentro da janela → `'nova'`.
-- [ ] T011 [P] 🔒 Atualizar `supabase/functions/_shared/retrato-postos.test.ts`.
+- [X] T011 [P] 🔒 Atualizar `supabase/functions/_shared/retrato-postos.test.ts`.
   - `PostoGravado` e `PostoNormalizado` têm `combustiveis`.
   - Um posto igual com a lista diferente → `atualizar`.
   - A lista igual → `inalterados`.
   - O gravado com `[]` e o recebido com uma lista, que é a primeira execução depois da
     migration → `atualizar`.
   - A regra dos 80% não muda.
-- [ ] T012 [P] Escrever `features/combustiveis/viewmodels/useCombustivel.test.tsx`, com Testing
+- [X] T012 [P] Escrever `features/combustiveis/viewmodels/useCombustivel.test.tsx`, com Testing
   Library e `renderHook`.
   - **Leitura**:
     - sem nada guardado → `combustivel: 'gasolina_comum'`, `nome: 'Gasolina comum'` e
@@ -270,22 +270,22 @@ escolha guardada no aparelho.
 
 ### Implementação (até os testes acima passarem)
 
-- [ ] T013 [P] 🔒 Criar `supabase/functions/_shared/combustiveis.ts` para o T005.
+- [X] T013 [P] 🔒 Criar `supabase/functions/_shared/combustiveis.ts` para o T005.
   - Contém a tabela de nomes do LPC e do cadastro do data-model e a normalização (sem acento,
     maiúsculas e espaços aparados), reaproveitando `normalizarNomeMunicipio` de `regiao-rmr.ts`
     ou extraindo uma função comum.
   - Não importa nada de fora de `supabase/functions/`.
-- [ ] T014 [P] Criar `features/combustiveis/domain/combustiveis.ts` para o T006, com
+- [X] T014 [P] Criar `features/combustiveis/domain/combustiveis.ts` para o T006, com
   `Combustivel`, `InfoCombustivel`, `COMBUSTIVEIS`, `resolverCombustivel` e `infoCombustivel`.
   - Sem React e sem I/O (Princípio IV).
-- [ ] T015 [P] Implementar o T007 em `lib/formato/formato.ts`.
+- [X] T015 [P] Implementar o T007 em `lib/formato/formato.ts`.
   - `formatarPreco(milesimos, unidade: 'litro' | 'm3' = 'litro')`, com o sufixo `/m³` só no
     `m3`.
   - `formatarPrecoAcessivel(milesimos, unidade)`.
   - `formatarVariacao(variacao, { unidade = 'litro', acessivel = false } = {})`.
   - `separarMoeda` sem mudança de regra.
   - Os chamadores atuais continuam iguais, porque o padrão é `'litro'`.
-- [ ] T016 🔒 Implementar o T008 em `supabase/functions/_shared/schemas.ts` e
+- [X] T016 🔒 Implementar o T008 em `supabase/functions/_shared/schemas.ts` e
   `supabase/functions/_shared/lpc.ts`.
   - **`LinhaLpcValida`** ganha `combustivel: Combustivel`.
   - **`criarSchemaLinhaLpc(periodo)`** recebe a linha com o `combustivel` já identificado e exige
@@ -297,7 +297,7 @@ escolha guardada no aparelho.
     - devolve `porCombustivel: Record<Combustivel, number>`, com os seis presentes;
     - usa a chave de duplicidade `${cnpj}|${combustivel}|${dataColeta}`.
   - **Depende de**: T013.
-- [ ] T017 🔒 Implementar o T009 em `supabase/functions/_shared/schemas.ts`.
+- [X] T017 🔒 Implementar o T009 em `supabase/functions/_shared/schemas.ts`.
   - **`RevendedorAnp`** aceita `produtos` como `unknown` e valida à parte, com um schema Zod de
     array de `{ produto: string, qtdeBicos: number int ≥ 0 }`.
     - Se a validação falha → `combustiveis: []` e `produtosInvalidos: true`.
@@ -305,18 +305,18 @@ escolha guardada no aparelho.
     - O registro nunca é rejeitado por causa de `produtos`.
   - **`PostoNormalizado`** ganha `combustiveis: Combustivel[]` e `produtosInvalidos: boolean`.
   - **Depende de**: T013 e T016 (o mesmo arquivo).
-- [ ] T018 [P] 🔒 Implementar o T010 em `supabase/functions/_shared/lote-precos.ts`.
+- [X] T018 [P] 🔒 Implementar o T010 em `supabase/functions/_shared/lote-precos.ts`.
   - `ColetaExistente` ganha `combustivel`, e a chave interna passa a ser
     `${cnpj}|${combustivel}|${data}`.
   - `decidirEdicao` recebe `existente: { status: StatusEdicao; combustiveis: readonly string[] }
     | null` e devolve `DecisaoEdicao = 'nova' | 'retomar' | 'completar' | 'ja_processada' |
     'fora_da_janela'`.
   - "Cobre os seis" é a lista conter todos os ids de `COMBUSTIVEIS`.
-- [ ] T019 [P] 🔒 Implementar o T011 em `supabase/functions/_shared/retrato-postos.ts`.
+- [X] T019 [P] 🔒 Implementar o T011 em `supabase/functions/_shared/retrato-postos.ts`.
   - `mesmosDados` compara também `combustiveis`, elemento a elemento, na ordem fixa.
   - `PostoGravado` = `Omit<PostoNormalizado, 'localizacaoInvalida' | 'produtosInvalidos'> & {
     ativo }`.
-- [ ] T020 Criar `features/combustiveis/viewmodels/useCombustivel.ts` para o T012, no mesmo
+- [X] T020 Criar `features/combustiveis/viewmodels/useCombustivel.ts` para o T012, no mesmo
   padrão do `features/tema/viewmodels/useTema.ts`.
   - **Estado**: `useSyncExternalStore`, com o snapshot do servidor `'gasolina_comum'`; a leitura
     passa por `resolverCombustivel`; a gravação tem `try/catch`.
@@ -327,7 +327,7 @@ escolha guardada no aparelho.
 
 ### Infraestrutura de ingestão 🔒
 
-- [ ] T021 🔒 Atualizar os testes da infraestrutura **antes** da implementação; eles devem falhar.
+- [X] T021 🔒 Atualizar os testes da infraestrutura **antes** da implementação; eles devem falhar.
   - **`supabase/functions/_shared/infra/banco-em-memoria.ts`**: `precos` guarda o `produto`;
     `postos` e `edicoes_lpc` guardam `combustiveis`, com os mesmos defaults da migration T004; há
     o método novo `edicoesIncompletas()`.
@@ -351,7 +351,7 @@ escolha guardada no aparelho.
     `gravadas` ou em `sem_posto`, conforme o CNPJ esteja no banco em memória.
     - Ajustar cada número esperado conferindo a linha no `manifesto.json`, sem afrouxar a
       asserção.
-- [ ] T022 🔒 Atualizar `supabase/functions/_shared/infra/banco.ts`.
+- [X] T022 🔒 Atualizar `supabase/functions/_shared/infra/banco.ts`.
   - **Remover a constante `PRODUTO`**:
     - `coletasExistentes` seleciona `cnpj, produto, data_coleta, preco`, sem filtrar o produto, e
       devolve `combustivel`;
@@ -364,7 +364,7 @@ escolha guardada no aparelho.
       todos os seis, com paginação de 1000 linhas.
   - **Postos**: `lerPostos` e `gravarPostos` leem e gravam `combustiveis`.
   - **Interface**: `BancoGasosinha` acompanha todas essas mudanças.
-- [ ] T023 🔒 Atualizar `supabase/functions/_shared/infra/ingestao-precos.ts`.
+- [X] T023 🔒 Atualizar `supabase/functions/_shared/infra/ingestao-precos.ts`.
   - **`completar`**: segue o caminho de "nova/retomar", sem checar a janela. Classifica o lote,
     grava, chama `concluirEdicao` com `COMBUSTIVEIS` e registra a URL com o resultado
     `'concluida'`.
@@ -372,11 +372,11 @@ escolha guardada no aparelho.
   - **Edição nova ou retomada**: conclui com os seis.
   - **Assinatura**: `ingerirArquivoLpc` mantém a de hoje.
   - **Depende de**: T016, T018 e T022.
-- [ ] T024 🔒 Atualizar `supabase/functions/_shared/infra/sync-postos.ts`.
+- [X] T024 🔒 Atualizar `supabase/functions/_shared/infra/sync-postos.ts`.
   - As `contagens` e a resposta ganham `produtos_invalidos`, que é a quantidade de recebidos com
     `produtosInvalidos`.
   - **Depende de**: T017, T019 e T022.
-- [ ] T025 🔒 Acrescentar o modo `--completar` a `scripts/backfill-precos.ts`, conforme
+- [X] T025 🔒 Acrescentar o modo `--completar` a `scripts/backfill-precos.ts`, conforme
   [contracts/edge-functions.md](./contracts/edge-functions.md).
   - **Argumentos**: `--completar` aceita `--dry-run` e recusa `--desde`, com erro claro.
   - **Fluxo**:

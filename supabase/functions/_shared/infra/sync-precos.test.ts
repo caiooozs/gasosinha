@@ -52,7 +52,14 @@ describe("executarSyncPrecos", () => {
     expect(r.status).toBe(200);
     const corpo = r.corpo as { edicoes: Record<string, unknown>[]; pendentes: number };
     expect(corpo.edicoes).toHaveLength(3);
-    expect(corpo.edicoes[0]).toMatchObject({ periodo: "2026-10-18/2026-10-24", gravadas: 20, na_regiao: 20 });
+    // lpc-amostra.xlsx: 20 linhas de gasolina comum, 4 de aditivada e 2 de etanol da RMR (manifesto).
+    expect(corpo.edicoes[0]).toMatchObject({
+      periodo: "2026-10-18/2026-10-24",
+      gravadas: 26,
+      na_regiao: 26,
+      por_combustivel: { gasolina_comum: 20, gasolina_aditivada: 4, etanol: 2, diesel_s10: 0, diesel_s500: 0, gnv: 0 },
+      ignoradas_na_regiao: {},
+    });
     // O arquivo falso é o mesmo para todos os links: os outros dois são o mesmo período.
     expect(corpo.edicoes[1]).toEqual({ periodo: "2026-10-18/2026-10-24", ja_processada: true });
     expect(corpo.pendentes).toBe(pendentesNaJanela.length - 3);

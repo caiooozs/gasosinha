@@ -1,10 +1,12 @@
 /**
- * Schemas Zod das fontes externas (T027), conforme specs/001-gas-price-map/contracts/fontes-externas.md.
+ * Schemas Zod das fontes externas (T027), conforme specs/001-gas-price-map/contracts/fontes-externas.md
+ * e as mudanças da 002 em specs/002-outros-combustiveis/contracts/fontes-externas.md.
  *
  * Todo dado externo passa por aqui antes de ser gravado (Princípio I). Registro fora do formato é
  * rejeitado com um motivo, nunca corrigido por palpite.
  */
 import { z } from "zod";
+import { COMBUSTIVEIS, combustiveisDoCadastro, unidadeEsperadaLpc, type Combustivel } from "./combustiveis.ts";
 import { normalizarCnpj } from "./cnpj.ts";
 import { dataBrParaIso, dentroDoPeriodo, serialExcelParaIso, type Periodo } from "./data-serial.ts";
 import { canonicalizarPreco } from "./preco.ts";
@@ -35,6 +37,10 @@ export type PostoNormalizado = {
   localizacaoInvalida: boolean;
   acuraciaEstimada: string | null;
   origemLocalizacao: string | null;
+  /** Os combustíveis que o cadastro diz que o posto vende, com bicos, na ordem fixa (R2 da 002). */
+  combustiveis: Combustivel[];
+  /** A lista `produtos` do cadastro veio fora do formato; `combustiveis` fica vazia (R2 da 002). */
+  produtosInvalidos: boolean;
 };
 
 const textoOpcional = z
@@ -44,6 +50,24 @@ const textoOpcional = z
 const ouNull = (texto: string) => (texto === "" ? null : texto);
 const COORDENADA = /^-?\d+(?:\.\d+)?$/;
 const CEP = /^\d{5}-?\d{3}$/;
+
+/** Um item de `produtos` do cadastro; `tancagem` e `unidMedidaTancagem` são ignorados. */
+const ProdutosDoCadastro = z.array(
+  z.object({
+    produto: z.string(),
+    qtdeBicos: z.number().int().min(0),
+  }),
+);
+
+/**
+ * A lista `produtos` fora do formato não rejeita o posto (seria desativado): vira `[]` e é contada
+ * em `produtos_invalidos` (R2 da 002).
+ */
+function lerCombustiveis(produtos: unknown): Pick<PostoNormalizado, "combustiveis" | "produtosInvalidos"> {
+  const r = ProdutosDoCadastro.safeParse(produtos);
+  if (!r.success) return { combustiveis: [], produtosInvalidos: true };
+  return { combustiveis: combustiveisDoCadastro(r.data), produtosInvalidos: false };
+}
 
 function lerLocalizacao(latitude: string, longitude: string): PostoNormalizado["localizacao"] {
   if (!COORDENADA.test(latitude) || !COORDENADA.test(longitude)) return null;
@@ -68,6 +92,8 @@ export const RevendedorAnp = z
     longitude: textoOpcional,
     estimativaAcuracia: textoOpcional,
     origemInformacao: textoOpcional,
+    // Validado à parte, em lerCombustiveis: fora do formato não rejeita o posto.
+    produtos: z.unknown().optional(),
   })
   .transform((r, ctx): { tipo: "ignorado" } | { tipo: "valido"; posto: PostoNormalizado } => {
     if (r.uf !== "PE" || !ehMunicipioRmr(r.municipio)) return { tipo: "ignorado" };
@@ -92,6 +118,7 @@ export const RevendedorAnp = z
         localizacaoInvalida: localizacao === null,
         acuraciaEstimada: ouNull(r.estimativaAcuracia),
         origemLocalizacao: ouNull(r.origemInformacao),
+        ...lerCombustiveis(r.produtos),
       },
     };
   });
@@ -104,9 +131,10 @@ export type LinhaLpcValida = {
   cnpj: string;
   dataColeta: string;
   precoMilesimos: number;
-  /** O preço com 3 casas, como será gravado em numeric(6,3). */
+  /** O preço com 3 casas, como será gravado em numeric(6,3). No GNV, por m³. */
   preco: string;
   municipio: string;
+  combustivel: Combustivel;
 };
 
 export type MotivoRejeicaoLpc =
@@ -118,10 +146,20 @@ export type MotivoRejeicaoLpc =
 
 const celula = z.string().nullable();
 
-/** Uma linha de gasolina comum da RMR, já filtrada. O período vem do próprio arquivo. */
+/**
+ * Uma linha da RMR de um dos seis combustíveis, já filtrada e com o `combustivel` identificado. A
+ * unidade exigida depende dele (R1 da 002). O período vem do próprio arquivo.
+ */
 export function criarSchemaLinhaLpc(periodo: Periodo) {
   return z
-    .object({ cnpj: celula, municipio: celula, unidade: celula, preco: celula, data: celula })
+    .object({
+      combustivel: z.enum(COMBUSTIVEIS),
+      cnpj: celula,
+      municipio: celula,
+      unidade: celula,
+      preco: celula,
+      data: celula,
+    })
     .transform((l, ctx): Omit<LinhaLpcValida, "linha"> => {
       const rejeitar = (motivo: MotivoRejeicaoLpc) => {
         ctx.addIssue({ code: "custom", message: motivo });
@@ -129,7 +167,7 @@ export function criarSchemaLinhaLpc(periodo: Periodo) {
       };
       const cnpj = normalizarCnpj(l.cnpj ?? "");
       if (!cnpj) return rejeitar("cnpj_invalido");
-      if ((l.unidade ?? "").trim() !== "R$ / litro") return rejeitar("unidade_inesperada");
+      if ((l.unidade ?? "").trim() !== unidadeEsperadaLpc(l.combustivel)) return rejeitar("unidade_inesperada");
       const preco = canonicalizarPreco(l.preco ?? "");
       if (!preco.ok) return rejeitar("preco_invalido");
       const textoData = (l.data ?? "").trim();
@@ -141,6 +179,7 @@ export function criarSchemaLinhaLpc(periodo: Periodo) {
         precoMilesimos: preco.milesimos,
         preco: preco.valor,
         municipio: normalizarNomeMunicipio(l.municipio ?? ""),
+        combustivel: l.combustivel,
       };
     });
 }

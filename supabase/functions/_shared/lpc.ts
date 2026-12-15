@@ -3,8 +3,10 @@
  *
  * - `extrairLinksLpc`: os links dos arquivos "revendas" na página da ANP (R3).
  * - `selecionarLinksPendentes`: quais baixar nesta execução, dentro da janela de 12 meses.
- * - `parseArquivoLpc`: as linhas de gasolina comum da RMR, validadas, a partir do lerPlanilha.
+ * - `parseArquivoLpc`: as linhas da RMR dos seis combustíveis (feature 002), validadas, a partir
+ *   do lerPlanilha. Os outros produtos da RMR (GLP, nome novo) são ignorados e contados por nome.
  */
+import { COMBUSTIVEIS, combustivelDoLpc, type Combustivel } from "./combustiveis.ts";
 import type { Periodo } from "./data-serial.ts";
 import { dataBrParaIso } from "./data-serial.ts";
 import { FormatoInesperadoError } from "./erros.ts";
@@ -55,11 +57,16 @@ export type ResultadoLpc = {
   periodo: Periodo;
   validas: LinhaLpcValida[];
   rejeitadas: { motivo: MotivoRejeicaoLpc; linha: number }[];
+  /** Linhas de fora da RMR e linhas da RMR de outros produtos. */
   ignoradas: number;
   /** Linhas de dados depois do cabeçalho. */
   linhas: number;
-  /** Linhas de gasolina comum de PE na RMR (válidas ou rejeitadas). */
+  /** Linhas de PE na RMR dos seis combustíveis (válidas ou rejeitadas). */
   naRegiao: number;
+  /** Linhas de PE na RMR de produtos fora dos seis, pelo nome aparado e em maiúsculas (R1 da 002). */
+  ignoradasNaRegiao: Record<string, number>;
+  /** Linhas válidas de cada um dos seis, com zero nos ausentes. */
+  porCombustivel: Record<Combustivel, number>;
 };
 
 const REGEX_PERIODO = /^PERÍODO:\s*(\d{2}\/\d{2}\/\d{4})\s+A\s+(\d{2}\/\d{2}\/\d{4})$/;
@@ -107,19 +114,28 @@ export function parseArquivoLpc(linhas: readonly LinhaPlanilha[]): ResultadoLpc 
 
   const candidatas: LinhaLpcValida[] = [];
   const rejeitadas: ResultadoLpc["rejeitadas"] = [];
+  const ignoradasNaRegiao: Record<string, number> = {};
   let ignoradas = 0;
   let naRegiao = 0;
 
   for (let i = indiceCabecalho + 1; i < linhas.length; i++) {
     const l = linhas[i];
     const estado = normalizarNomeMunicipio(l[col.estado] ?? "");
-    const produto = (l[col.produto] ?? "").trim().toUpperCase();
-    if (estado !== "PERNAMBUCO" || !ehMunicipioRmr(l[col.municipio] ?? "") || produto !== "GASOLINA COMUM") {
+    if (estado !== "PERNAMBUCO" || !ehMunicipioRmr(l[col.municipio] ?? "")) {
       ignoradas++;
+      continue;
+    }
+    const produto = (l[col.produto] ?? "").trim().toUpperCase();
+    const combustivel = combustivelDoLpc(produto);
+    if (!combustivel) {
+      // Um nome novo aparece na contagem em vez de o combustível sumir sem aviso.
+      ignoradas++;
+      ignoradasNaRegiao[produto] = (ignoradasNaRegiao[produto] ?? 0) + 1;
       continue;
     }
     naRegiao++;
     const r = schema.safeParse({
+      combustivel,
       cnpj: l[col.cnpj] ?? null,
       municipio: l[col.municipio] ?? null,
       unidade: l[col.unidade] ?? null,
@@ -130,10 +146,11 @@ export function parseArquivoLpc(linhas: readonly LinhaPlanilha[]): ResultadoLpc 
     else rejeitadas.push({ motivo: motivoDoErro(r.error, "preco_invalido") as MotivoRejeicaoLpc, linha: i + 1 });
   }
 
-  // Mesmo posto e data: com o mesmo preço vira uma linha só; com preços diferentes, nenhuma entra.
+  // Mesmo posto, combustível e data: com o mesmo preço vira uma linha só; com preços diferentes,
+  // nenhuma entra. Combustíveis diferentes do mesmo posto e data não conflitam.
   const porChave = new Map<string, LinhaLpcValida[]>();
   for (const c of candidatas) {
-    const chave = `${c.cnpj}|${c.dataColeta}`;
+    const chave = `${c.cnpj}|${c.combustivel}|${c.dataColeta}`;
     porChave.set(chave, [...(porChave.get(chave) ?? []), c]);
   }
   const validas: LinhaLpcValida[] = [];
@@ -144,5 +161,16 @@ export function parseArquivoLpc(linhas: readonly LinhaPlanilha[]): ResultadoLpc 
 
   validas.sort((a, b) => a.linha - b.linha);
   rejeitadas.sort((a, b) => a.linha - b.linha);
-  return { periodo, validas, rejeitadas, ignoradas, linhas: linhas.length - indiceCabecalho - 1, naRegiao };
+  const porCombustivel = Object.fromEntries(COMBUSTIVEIS.map((c) => [c, 0])) as Record<Combustivel, number>;
+  for (const v of validas) porCombustivel[v.combustivel]++;
+  return {
+    periodo,
+    validas,
+    rejeitadas,
+    ignoradas,
+    linhas: linhas.length - indiceCabecalho - 1,
+    naRegiao,
+    ignoradasNaRegiao,
+    porCombustivel,
+  };
 }
