@@ -546,5 +546,177 @@
     "Nenhum registro da RMR na API tem distribuidora vazia (a bandeira branca vem como \"BANDEIRA BRANCA\"). O caso de distribuidora vazia do T018 deve alterar uma cópia do registro em memória.",
     "Nenhum registro da RMR na API tem coordenada fora da RMR. O caso do T018 deve alterar uma cópia do registro em memória.",
     "O arquivo semanal não tem linhas repetidas de posto e data. Os casos de conflito do T017 devem ser montados em memória."
-  ]
+  ],
+  "lpcCombustiveis": {
+    "geradoEm": "2026-12-15",
+    "arquivo": "lpc-amostra-combustiveis.xlsx",
+    "arquivoSemana": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026_10_18-2026_10_24.xlsx",
+    "periodo": "PERÍODO: 18/10/2026 A 24/10/2026",
+    "posicaoPeriodo": {
+      "posicao": 5,
+      "r": 6
+    },
+    "posicaoCabecalho": {
+      "posicao": 8,
+      "r": 10
+    },
+    "postosRmr": [
+      {
+        "cnpjBruto": "5097635000172",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produtos": [
+          "GNV",
+          "GASOLINA COMUM",
+          "GASOLINA ADITIVADA",
+          "DIESEL S10",
+          "ETANOL"
+        ]
+      },
+      {
+        "cnpjBruto": "626575000114",
+        "municipio": "PAULISTA",
+        "produtos": [
+          "GLP"
+        ]
+      },
+      {
+        "cnpjBruto": "8894271000140",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produtos": [
+          "GASOLINA COMUM",
+          "DIESEL S10",
+          "ETANOL"
+        ]
+      }
+    ],
+    "temDieselS500NaRmr": false,
+    "linhas": [
+      {
+        "posicao": 9,
+        "r": 11,
+        "grupo": "fora_da_rmr_diesel_s10",
+        "cnpjBruto": "4965564000381",
+        "estado": "PERNAMBUCO",
+        "municipio": "ARARIPINA",
+        "produto": "DIESEL S10",
+        "unidade": "R$ / litro",
+        "precoBruto": "6.97"
+      },
+      {
+        "posicao": 10,
+        "r": 12,
+        "grupo": "rmr_gasolina_comum",
+        "cnpjBruto": "8894271000140",
+        "estado": "PERNAMBUCO",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produto": "GASOLINA COMUM",
+        "unidade": "R$ / litro",
+        "precoBruto": "6.95"
+      },
+      {
+        "posicao": 11,
+        "r": 13,
+        "grupo": "rmr_diesel_s10",
+        "cnpjBruto": "8894271000140",
+        "estado": "PERNAMBUCO",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produto": "DIESEL S10",
+        "unidade": "R$ / litro",
+        "precoBruto": "6.99"
+      },
+      {
+        "posicao": 12,
+        "r": 14,
+        "grupo": "rmr_etanol",
+        "cnpjBruto": "8894271000140",
+        "estado": "PERNAMBUCO",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produto": "ETANOL",
+        "unidade": "R$ / litro",
+        "precoBruto": "4.8899999999999997"
+      },
+      {
+        "posicao": 13,
+        "r": 15,
+        "grupo": "rmr_gnv",
+        "cnpjBruto": "5097635000172",
+        "estado": "PERNAMBUCO",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produto": "GNV",
+        "unidade": "R$ / m³",
+        "precoBruto": "4.79"
+      },
+      {
+        "posicao": 14,
+        "r": 16,
+        "grupo": "rmr_gasolina_comum",
+        "cnpjBruto": "5097635000172",
+        "estado": "PERNAMBUCO",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produto": "GASOLINA COMUM",
+        "unidade": "R$ / litro",
+        "precoBruto": "6.95"
+      },
+      {
+        "posicao": 15,
+        "r": 17,
+        "grupo": "rmr_gasolina_aditivada",
+        "cnpjBruto": "5097635000172",
+        "estado": "PERNAMBUCO",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produto": "GASOLINA ADITIVADA",
+        "unidade": "R$ / litro",
+        "precoBruto": "7.15"
+      },
+      {
+        "posicao": 16,
+        "r": 18,
+        "grupo": "rmr_diesel_s10",
+        "cnpjBruto": "5097635000172",
+        "estado": "PERNAMBUCO",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produto": "DIESEL S10",
+        "unidade": "R$ / litro",
+        "precoBruto": "6.99"
+      },
+      {
+        "posicao": 17,
+        "r": 19,
+        "grupo": "rmr_etanol",
+        "cnpjBruto": "5097635000172",
+        "estado": "PERNAMBUCO",
+        "municipio": "CABO DE SANTO AGOSTINHO",
+        "produto": "ETANOL",
+        "unidade": "R$ / litro",
+        "precoBruto": "4.95"
+      },
+      {
+        "posicao": 18,
+        "r": 20,
+        "grupo": "rmr_glp",
+        "cnpjBruto": "626575000114",
+        "estado": "PERNAMBUCO",
+        "municipio": "PAULISTA",
+        "produto": "GLP",
+        "unidade": "R$ / 13 kg",
+        "precoBruto": "105"
+      },
+      {
+        "posicao": 19,
+        "r": 21,
+        "grupo": "fora_da_rmr_gnv",
+        "cnpjBruto": "12781233000824",
+        "estado": "PERNAMBUCO",
+        "municipio": "VITORIA DE SANTO ANTAO",
+        "produto": "GNV",
+        "unidade": "R$ / m³",
+        "precoBruto": "4.79"
+      }
+    ],
+    "observacoes": [
+      "Recorte da feature 002: todas as linhas de 3 postos da RMR que juntos têm GASOLINA COMUM, GASOLINA ADITIVADA, ETANOL, DIESEL S10, GNV (R$ / m³) e GLP (R$ / 13 kg), mais 1 linha de GNV e 1 de DIESEL S10 de fora da RMR.",
+      "As fixtures da 001 (lpc-amostra.xlsx, revendedores-pe-amostra.json e lpc-pagina-amostra.html) não foram regeneradas.",
+      "A semana não tem DIESEL S500 na RMR. Os testes montam esse caso em memória, copiando uma linha de DIESEL S10 da RMR e trocando só o produto."
+    ]
+  }
 }

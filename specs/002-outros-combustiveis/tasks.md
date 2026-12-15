@@ -81,7 +81,7 @@ implementada, testada e publicada de forma independente.
 **Purpose**: as fixtures reais com todos os combustíveis, o wrapper do `RadioGroup` e a
 arrumação da constituição.
 
-- [ ] T001 🔒 Ampliar `scripts/fixtures/recortar-fontes-anp.ts` com a opção `--so-combustiveis`.
+- [X] T001 🔒 Ampliar `scripts/fixtures/recortar-fontes-anp.ts` com a opção `--so-combustiveis`.
   - **O que a opção faz**:
     1. Baixa, só para leitura, o mesmo arquivo semanal `revendas_lpc_2026_10_18-2026_10_24.xlsx`.
     2. Grava o recorte novo `supabase/functions/_shared/fixtures/lpc-amostra-combustiveis.xlsx`,
@@ -100,7 +100,7 @@ arrumação da constituição.
     atuais.
   - **Rodar**: `npx tsx scripts/fixtures/recortar-fontes-anp.ts --so-combustiveis`.
   - **Conferir** com `git diff --stat` que só os dois arquivos mudaram.
-- [ ] T002 [P] Criar `components/ui/radio-group.tsx`, o wrapper do `RadioGroup` no padrão dos
+- [X] T002 [P] Criar `components/ui/radio-group.tsx`, o wrapper do `RadioGroup` no padrão dos
   outros componentes de `components/ui/` (por exemplo, `toggle-group.tsx`), importando de
   `radix-ui` (`import { RadioGroup as RadioGroupPrimitive } from "radix-ui"`).
   - Se usar `npx shadcn@latest add radio-group`, confira que o `package.json` e o

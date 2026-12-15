@@ -1,9 +1,19 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PostoNoMapa } from "../domain/tipos";
 import { useListaPostos } from "./useListaPostos";
 
 const HOJE = "2026-10-27";
+
+// O useHoje troca o "hoje" do servidor pela data do relógio depois da hidratação. Sem fixar o
+// relógio, as coletas de 20/10 viram "antigas" com o passar dos dias e saem da régua.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-27T12:00:00-03:00"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 const FONTE = "ANP – Levantamento de Preços de Combustíveis";
 
 /** `quantidade` postos com coleta recente, do mais barato para o mais caro. */

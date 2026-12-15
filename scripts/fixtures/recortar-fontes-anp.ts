@@ -19,8 +19,16 @@
  * uma célula de texto do XLSX vira `inlineStr`, com o mesmo texto.
  *
  * Uso, na raiz do repositório: npx tsx scripts/fixtures/recortar-fontes-anp.ts
+ *
+ * Opção --so-combustiveis (feature 002, T001): baixa só o mesmo arquivo semanal, pela URL que já
+ * está no manifesto, e grava o recorte novo lpc-amostra-combustiveis.xlsx, com as linhas de 3
+ * postos da RMR que juntos têm os produtos da feature e o GLP, mais 2 linhas de fora da RMR. Só
+ * acrescenta a seção lpcCombustiveis ao manifesto. Não reescreve as outras fixtures nem as outras
+ * seções, porque os testes da 001 dependem delas como estão.
+ *
+ * Uso: npx tsx scripts/fixtures/recortar-fontes-anp.ts --so-combustiveis
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 
@@ -29,7 +37,7 @@ const URL_PAGINA_LPC =
   "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas";
 const ARQUIVO_SEMANA = "revendas_lpc_2026_10_18-2026_10_24.xlsx";
 const CNPJ_SEM_COORDENADA = "05648920000134";
-const CABECALHO_HTTP = { "User-Agent": "Gasosinha/1.0 (geracao de fixtures de teste)" };
+const CABECALHO_HTTP = { "User-Agent": "Mozilla/5.0 (compatible; data-research)" };
 // Data fixa nas entradas do ZIP, para o arquivo não mudar a cada execução sem mudança de dado.
 const MTIME_ZIP = new Date("2026-10-26T00:00:00Z");
 
@@ -221,8 +229,25 @@ type LinhaManifesto = {
   estado: string;
   municipio: string;
   produto: string;
+  unidade: string;
   precoBruto: string;
 };
+
+/** Uma linha de dados do XLSX, já com os textos lidos. */
+type LinhaDados = {
+  linha: Linha;
+  cnpj: string;
+  digitos: number;
+  estado: string;
+  municipio: string;
+  produto: string;
+  unidade: string;
+  /** O <v> bruto da célula do preço. */
+  preco: string;
+  rmr: boolean;
+};
+
+type Selecao = { linha: Linha; grupo: string }[];
 
 function lerCelulas(corpo: string): Celula[] {
   return [...corpo.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map((m) => {
@@ -239,7 +264,138 @@ function lerCelulas(corpo: string): Celula[] {
   });
 }
 
-function recortarXlsx(bytes: Uint8Array): { xlsx: Uint8Array; periodo: string; linhas: LinhaManifesto[]; celulaInline: string } {
+// Classifica as linhas de dados e escolhe 40, de forma determinística (ordem do arquivo).
+function escolherAmostra(dados: LinhaDados[]): Selecao {
+  const temArtefato = (preco: string) => /\.\d{4,}/.test(preco);
+  const cotas: Record<string, number> = {
+    rmr_gasolina_comum_cnpj12: 2,
+    rmr_gasolina_comum_cnpj13: 6,
+    rmr_gasolina_comum_cnpj14: 12,
+    rmr_gasolina_aditivada: 4,
+    rmr_etanol: 2,
+    pe_fora_da_rmr_gasolina_comum: 4,
+    // Na semana de 18 a 24/10/2026 há só 1 linha de gasolina comum de outro estado com artefato.
+    outro_estado_gasolina_comum_artefato_float: 1,
+    outro_estado_outro_produto_artefato_float: 1,
+    outro_estado_gasolina_comum: 4,
+    outro_estado_outro_produto: 4,
+  };
+  const escolhidas: Selecao = [];
+  for (const { linha, estado, produto, preco, digitos, rmr } of dados) {
+    let grupo: string | undefined;
+    if (rmr && produto === "GASOLINA COMUM") grupo = `rmr_gasolina_comum_cnpj${digitos}`;
+    else if (rmr && produto === "GASOLINA ADITIVADA") grupo = "rmr_gasolina_aditivada";
+    else if (rmr && produto === "ETANOL") grupo = "rmr_etanol";
+    else if (estado === "PERNAMBUCO" && produto === "GASOLINA COMUM") grupo = "pe_fora_da_rmr_gasolina_comum";
+    else if (estado !== "PERNAMBUCO" && temArtefato(preco))
+      grupo =
+        produto === "GASOLINA COMUM"
+          ? "outro_estado_gasolina_comum_artefato_float"
+          : "outro_estado_outro_produto_artefato_float";
+    else if (estado !== "PERNAMBUCO" && produto === "GASOLINA COMUM") grupo = "outro_estado_gasolina_comum";
+    else if (estado !== "PERNAMBUCO") grupo = "outro_estado_outro_produto";
+
+    if (grupo && (cotas[grupo] ?? 0) > 0) {
+      cotas[grupo] -= 1;
+      escolhidas.push({ linha, grupo });
+    }
+  }
+  const faltando = Object.entries(cotas).filter(([, n]) => n > 0);
+  if (faltando.length > 0) throw new Error(`Grupos sem linhas suficientes: ${JSON.stringify(faltando)}`);
+  return escolhidas;
+}
+
+// --- Recorte com todos os combustíveis (--so-combustiveis, feature 002) ---
+
+/** Os produtos que os 3 postos da RMR precisam cobrir juntos, com a unidade que cada um traz. */
+const PRODUTOS_RECORTE_COMBUSTIVEIS: Record<string, string> = {
+  "GASOLINA COMUM": "R$ / litro",
+  "GASOLINA ADITIVADA": "R$ / litro",
+  ETANOL: "R$ / litro",
+  "DIESEL S10": "R$ / litro",
+  GNV: "R$ / m³",
+  GLP: "R$ / 13 kg",
+};
+const POSTOS_RECORTE_COMBUSTIVEIS = 3;
+
+const grupoDoProduto = (prefixo: string, produto: string) =>
+  `${prefixo}_${normalizar(produto).toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+
+type ResumoCombustiveis = {
+  postosRmr: { cnpjBruto: string; municipio: string; produtos: string[] }[];
+  temDieselS500NaRmr: boolean;
+};
+
+/**
+ * Escolhe todas as linhas de 3 postos da RMR que juntos cobrem PRODUTOS_RECORTE_COMBUSTIVEIS e
+ * 2 linhas de fora da RMR (GNV e DIESEL S10), de forma determinística: a cada passo, o posto que
+ * cobre mais produtos ainda faltantes, com empate resolvido pela ordem do arquivo.
+ */
+function escolherCombustiveis(dados: LinhaDados[], resumo: ResumoCombustiveis): Selecao {
+  for (const d of dados) {
+    const esperada = PRODUTOS_RECORTE_COMBUSTIVEIS[d.produto];
+    if (d.rmr && esperada !== undefined && d.unidade !== esperada) {
+      throw new Error(`${d.produto} da RMR veio com a unidade "${d.unidade}", e não "${esperada}".`);
+    }
+  }
+  resumo.temDieselS500NaRmr = dados.some((d) => d.rmr && d.produto === "DIESEL S500");
+
+  const postos = new Map<string, LinhaDados[]>();
+  for (const d of dados) {
+    if (!d.rmr) continue;
+    const linhas = postos.get(d.cnpj) ?? [];
+    linhas.push(d);
+    postos.set(d.cnpj, linhas);
+  }
+
+  const faltam = new Set(Object.keys(PRODUTOS_RECORTE_COMBUSTIVEIS));
+  const escolhidos: LinhaDados[][] = [];
+  for (let i = 0; i < POSTOS_RECORTE_COMBUSTIVEIS; i++) {
+    let melhor: LinhaDados[] | undefined;
+    let cobertura = -1;
+    for (const linhas of postos.values()) {
+      if (escolhidos.includes(linhas)) continue;
+      const cobre = new Set(linhas.map((l) => l.produto).filter((p) => faltam.has(p))).size;
+      if (cobre > cobertura) {
+        melhor = linhas;
+        cobertura = cobre;
+      }
+    }
+    if (!melhor) throw new Error("A RMR tem menos de 3 postos no arquivo semanal.");
+    escolhidos.push(melhor);
+    for (const l of melhor) faltam.delete(l.produto);
+  }
+  if (faltam.size > 0) {
+    throw new Error(`3 postos da RMR não cobrem juntos: ${[...faltam].join(", ")}.`);
+  }
+  resumo.postosRmr = escolhidos.map((linhas) => ({
+    cnpjBruto: linhas[0].cnpj,
+    municipio: linhas[0].municipio,
+    produtos: linhas.map((l) => l.produto),
+  }));
+
+  const selecionadas = new Set(escolhidos.flat());
+  const foraDaRmr = (produto: string) =>
+    // Prefere Pernambuco fora da RMR; se não houver, outro estado.
+    dados.find((d) => !d.rmr && d.estado === "PERNAMBUCO" && d.produto === produto) ??
+    dados.find((d) => !d.rmr && d.produto === produto);
+  for (const produto of ["GNV", "DIESEL S10"]) {
+    const linha = foraDaRmr(produto);
+    if (!linha) throw new Error(`Nenhuma linha de fora da RMR com ${produto}.`);
+    selecionadas.add(linha);
+  }
+
+  // Mantém a ordem do arquivo.
+  return dados
+    .filter((d) => selecionadas.has(d))
+    .map((d) => ({ linha: d.linha, grupo: grupoDoProduto(d.rmr ? "rmr" : "fora_da_rmr", d.produto) }));
+}
+
+function recortarXlsx(
+  bytes: Uint8Array,
+  escolher: (dados: LinhaDados[]) => Selecao,
+  opcoes: { inlineStr: boolean },
+): { xlsx: Uint8Array; periodo: string; linhas: LinhaManifesto[]; celulaInline: string } {
   const arquivos = unzipSync(bytes);
   const planilha = strFromU8(arquivos["xl/worksheets/sheet1.xml"]);
   const sstXml = strFromU8(arquivos["xl/sharedStrings.xml"]);
@@ -272,6 +428,7 @@ function recortarXlsx(bytes: Uint8Array): { xlsx: Uint8Array; periodo: string; l
     municipio: colunaDe("MUNICÍPIO"),
     estado: colunaDe("ESTADO"),
     produto: colunaDe("PRODUTO"),
+    unidade: colunaDe("UNIDADE DE MEDIDA"),
     preco: colunaDe("PREÇO DE REVENDA"),
   };
   const periodo = linhas
@@ -280,50 +437,23 @@ function recortarXlsx(bytes: Uint8Array): { xlsx: Uint8Array; periodo: string; l
     .find((t) => t.startsWith("PERÍODO:"));
   if (!periodo) throw new Error("Linha PERÍODO não encontrada nos metadados.");
 
-  // Classifica as linhas de dados e escolhe 40, de forma determinística (ordem do arquivo).
-  const temArtefato = (preco: string) => /\.\d{4,}/.test(preco);
-  const cotas: Record<string, number> = {
-    rmr_gasolina_comum_cnpj12: 2,
-    rmr_gasolina_comum_cnpj13: 6,
-    rmr_gasolina_comum_cnpj14: 12,
-    rmr_gasolina_aditivada: 4,
-    rmr_etanol: 2,
-    pe_fora_da_rmr_gasolina_comum: 4,
-    // Na semana de 18 a 24/10/2026 há só 1 linha de gasolina comum de outro estado com artefato.
-    outro_estado_gasolina_comum_artefato_float: 1,
-    outro_estado_outro_produto_artefato_float: 1,
-    outro_estado_gasolina_comum: 4,
-    outro_estado_outro_produto: 4,
-  };
-  const escolhidas: { linha: Linha; grupo: string }[] = [];
-  for (const linha of linhas.slice(indiceCabecalho + 1)) {
+  const dados: LinhaDados[] = linhas.slice(indiceCabecalho + 1).map((linha) => {
     const estado = normalizar(texto(celula(linha, col.estado)));
     const municipio = normalizar(texto(celula(linha, col.municipio)));
-    const produto = texto(celula(linha, col.produto));
-    const preco = celula(linha, col.preco)?.valor ?? "";
-    const digitos = texto(celula(linha, col.cnpj)).replace(/\D/g, "").length;
-    const rmr = estado === "PERNAMBUCO" && MUNICIPIOS_RMR.has(municipio);
-
-    let grupo: string | undefined;
-    if (rmr && produto === "GASOLINA COMUM") grupo = `rmr_gasolina_comum_cnpj${digitos}`;
-    else if (rmr && produto === "GASOLINA ADITIVADA") grupo = "rmr_gasolina_aditivada";
-    else if (rmr && produto === "ETANOL") grupo = "rmr_etanol";
-    else if (estado === "PERNAMBUCO" && produto === "GASOLINA COMUM") grupo = "pe_fora_da_rmr_gasolina_comum";
-    else if (estado !== "PERNAMBUCO" && temArtefato(preco))
-      grupo =
-        produto === "GASOLINA COMUM"
-          ? "outro_estado_gasolina_comum_artefato_float"
-          : "outro_estado_outro_produto_artefato_float";
-    else if (estado !== "PERNAMBUCO" && produto === "GASOLINA COMUM") grupo = "outro_estado_gasolina_comum";
-    else if (estado !== "PERNAMBUCO") grupo = "outro_estado_outro_produto";
-
-    if (grupo && (cotas[grupo] ?? 0) > 0) {
-      cotas[grupo] -= 1;
-      escolhidas.push({ linha, grupo });
-    }
-  }
-  const faltando = Object.entries(cotas).filter(([, n]) => n > 0);
-  if (faltando.length > 0) throw new Error(`Grupos sem linhas suficientes: ${JSON.stringify(faltando)}`);
+    const cnpj = texto(celula(linha, col.cnpj));
+    return {
+      linha,
+      cnpj,
+      digitos: cnpj.replace(/\D/g, "").length,
+      estado,
+      municipio,
+      produto: texto(celula(linha, col.produto)),
+      unidade: texto(celula(linha, col.unidade)),
+      preco: celula(linha, col.preco)?.valor ?? "",
+      rmr: estado === "PERNAMBUCO" && MUNICIPIOS_RMR.has(municipio),
+    };
+  });
+  const escolhidas = escolher(dados);
 
   // Remonta sheet1.xml e sharedStrings.xml só com as linhas mantidas.
   const novoIndiceSst = new Map<number, number>();
@@ -347,7 +477,13 @@ function recortarXlsx(bytes: Uint8Array): { xlsx: Uint8Array; periodo: string; l
     const celulas = linha.celulas.map((c) => {
       // A primeira linha de gasolina comum da RMR leva a FANTASIA como inlineStr (mesmo texto),
       // para o T016 cobrir esse formato. O arquivo original só usa sharedStrings.
-      if (grupo?.startsWith("rmr_gasolina_comum") && !celulaInline && c.coluna === col.fantasia && c.tipo === "s") {
+      if (
+        opcoes.inlineStr &&
+        grupo?.startsWith("rmr_gasolina_comum") &&
+        !celulaInline &&
+        c.coluna === col.fantasia &&
+        c.tipo === "s"
+      ) {
         celulaInline = `${c.coluna}${numero}`;
         const estilo = /\bs="(\d+)"/.exec(c.atributos)?.[1];
         return `<c r="${celulaInline}"${estilo ? ` s="${estilo}"` : ""} t="inlineStr"><is><t>${escaparXml(texto(c))}</t></is></c>`;
@@ -365,6 +501,7 @@ function recortarXlsx(bytes: Uint8Array): { xlsx: Uint8Array; periodo: string; l
         estado: texto(celula(linha, col.estado)),
         municipio: texto(celula(linha, col.municipio)),
         produto: texto(celula(linha, col.produto)),
+        unidade: texto(celula(linha, col.unidade)),
         precoBruto: celula(linha, col.preco)?.valor ?? "",
       });
     }
@@ -415,17 +552,76 @@ function conferirXlsx(bytes: Uint8Array, periodo: string): void {
   if (textoA(8) !== "CNPJ") throw new Error('Conferência: a 8ª linha deveria ter A = "CNPJ".');
 }
 
+async function recortarSoCombustiveis(destino: string): Promise<void> {
+  const caminhoManifesto = join(destino, "manifesto.json");
+  const manifesto = JSON.parse(readFileSync(caminhoManifesto, "utf8")) as Record<string, unknown> & {
+    fontes?: { arquivoSemana?: string };
+  };
+  // A mesma semana das fixtures da 001, pela URL que o manifesto já registra.
+  const urlSemana = manifesto.fontes?.arquivoSemana;
+  if (!urlSemana?.endsWith(`/${ARQUIVO_SEMANA}`)) {
+    throw new Error(`O manifesto não registra a URL de ${ARQUIVO_SEMANA} em fontes.arquivoSemana.`);
+  }
+
+  const resumo: ResumoCombustiveis = { postosRmr: [], temDieselS500NaRmr: false };
+  const recorte = recortarXlsx(await baixar(urlSemana), (dados) => escolherCombustiveis(dados, resumo), {
+    inlineStr: false,
+  });
+  conferirXlsx(recorte.xlsx, recorte.periodo);
+
+  const observacoes = [
+    "Recorte da feature 002: todas as linhas de 3 postos da RMR que juntos têm GASOLINA COMUM, GASOLINA ADITIVADA, ETANOL, DIESEL S10, GNV (R$ / m³) e GLP (R$ / 13 kg), mais 1 linha de GNV e 1 de DIESEL S10 de fora da RMR.",
+    "As fixtures da 001 (lpc-amostra.xlsx, revendedores-pe-amostra.json e lpc-pagina-amostra.html) não foram regeneradas.",
+  ];
+  if (!resumo.temDieselS500NaRmr) {
+    observacoes.push(
+      "A semana não tem DIESEL S500 na RMR. Os testes montam esse caso em memória, copiando uma linha de DIESEL S10 da RMR e trocando só o produto.",
+    );
+  }
+  const lpcCombustiveis = {
+    geradoEm: new Date().toISOString().slice(0, 10),
+    arquivo: "lpc-amostra-combustiveis.xlsx",
+    arquivoSemana: urlSemana,
+    periodo: recorte.periodo,
+    posicaoPeriodo: { posicao: 5, r: 6 },
+    posicaoCabecalho: { posicao: 8, r: 10 },
+    postosRmr: resumo.postosRmr,
+    temDieselS500NaRmr: resumo.temDieselS500NaRmr,
+    linhas: recorte.linhas.map(({ posicao, r, grupo, cnpjBruto, estado, municipio, produto, unidade, precoBruto }) => ({
+      posicao,
+      r,
+      grupo,
+      cnpjBruto,
+      estado,
+      municipio,
+      produto,
+      unidade,
+      precoBruto,
+    })),
+    observacoes,
+  };
+
+  writeFileSync(join(destino, "lpc-amostra-combustiveis.xlsx"), recorte.xlsx);
+  console.log(`lpc-amostra-combustiveis.xlsx: ${recorte.linhas.length} linhas de dados, ${recorte.xlsx.length} bytes`);
+  writeFileSync(caminhoManifesto, `${JSON.stringify({ ...manifesto, lpcCombustiveis }, null, 2)}\n`);
+  console.log("manifesto.json: seção lpcCombustiveis gravada; as outras seções ficaram como estavam");
+}
+
 async function main(): Promise<void> {
   const raiz = resolve(process.cwd());
   if (!existsSync(join(raiz, "supabase", "config.toml"))) {
     throw new Error("Rode na raiz do repositório: npx tsx scripts/fixtures/recortar-fontes-anp.ts");
   }
   const destino = join(raiz, "supabase", "functions", "_shared", "fixtures");
+  if (process.argv.includes("--so-combustiveis")) {
+    await recortarSoCombustiveis(destino);
+    return;
+  }
 
   // Monta tudo antes de gravar: se uma fonte falhar, nenhuma fixture fica pela metade.
   const { envelope, escolhas } = await recortarRevendedores();
   const pagina = await recortarPagina();
-  const recorte = recortarXlsx(await baixar(pagina.urlSemana));
+  const recorte = recortarXlsx(await baixar(pagina.urlSemana), escolherAmostra, { inlineStr: true });
   conferirXlsx(recorte.xlsx, recorte.periodo);
 
   mkdirSync(destino, { recursive: true });
