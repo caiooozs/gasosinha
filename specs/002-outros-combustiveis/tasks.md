@@ -1,0 +1,1063 @@
+---
+
+description: "Lista de tarefas da feature 002-outros-combustiveis (Gasosinha)"
+---
+
+# Tasks: Gasosinha — Outros Combustíveis
+
+**Input**: os documentos de design em `specs/002-outros-combustiveis/`:
+- [plan.md](./plan.md) e [spec.md](./spec.md);
+- [research.md](./research.md) e [data-model.md](./data-model.md);
+- [contracts/](./contracts/) e [quickstart.md](./quickstart.md).
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md e contracts/, todos presentes. A
+constituição está na v1.3.0, de 2026-12-15.
+
+**Tests**: são **obrigatórios** para toda função que transforma dado (Princípio V) e para os
+componentes novos.
+- Cada teste é escrito **antes** do código e precisa ser visto **falhando** antes da
+  implementação.
+- Os testes cobrem o caso válido e pelo menos um caso inválido ou ausente.
+
+**Organization**: as tarefas estão agrupadas por história de usuário. Cada história pode ser
+implementada, testada e publicada de forma independente.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: pode rodar em paralelo, porque mexe em arquivos diferentes e não depende de tarefa
+  incompleta.
+- **[Story]**: a história de usuário da tarefa (US1, US2 ou US3).
+- **🔒 Área sensível (Princípio IX)**: a tarefa cria ou altera arquivos em
+  `supabase/migrations/`, em `supabase/functions/` (inclusive `_shared/`, testes e fixtures), em
+  `scripts/backfill-precos.ts` ou em `scripts/fixtures/`. O diff passa por **revisão humana**
+  antes de entrar.
+- **🙋 Aprovação**: a tarefa executa algo no ambiente remoto (`db push`, `functions deploy`,
+  chamada a uma função em produção, recarga em produção, deploy na Vercel ou medição em produção).
+  O agente prepara o comando, e **a pessoa autoriza** antes de rodar. Cada ação precisa da sua
+  própria autorização.
+
+## Convenções que valem para todas as tarefas
+
+- **As mesmas da 001**: valem todas as convenções do
+  [tasks.md da 001](../001-gas-price-map/tasks.md), seção "Convenções que valem para todas as
+  tarefas":
+  - caminhos relativos à raiz e o alias `@/*`;
+  - ler a documentação do Next em `node_modules/next/dist/docs/` antes de código que dependa dele;
+  - `strict` sem `any`;
+  - as camadas MVVM;
+  - testes ao lado do arquivo, com o "hoje" sempre como parâmetro;
+  - toda formatação em `lib/formato`;
+  - imports com `.ts` no `_shared/`;
+  - o timestamp de cada migration maior que o da última aplicada;
+  - os Quality Gates.
+- **Combustíveis**: os ids canônicos são `gasolina_comum`, `gasolina_aditivada`, `etanol`,
+  `diesel_s10`, `diesel_s500` e `gnv`, sempre nesta ordem (FR-007). Os nomes de exibição
+  (FR-022) e o mapeamento das fontes estão no
+  [data-model](./data-model.md#combustível-identificador-canônico). Nenhum outro módulo declara
+  essa lista por conta própria.
+- **Unidade do GNV**: as regras estão no R9 da pesquisa.
+  - Todo preço absoluto do GNV usa `formatarPreco(milesimos, 'm3')` ("R$ 4,89/m³").
+  - Toda diferença com "R$" também leva o sufixo ("+R$ 0,10/m³ (+2,1%) desde …").
+  - As diferenças curtas, sem "R$", não levam.
+  - Os nomes acessíveis e os textos `sr-only` dizem "por metro cúbico"
+    (`formatarPrecoAcessivel` e `formatarVariacao(…, { acessivel: true })`).
+- **Nada é copiado entre combustíveis** (FR-006 e Princípio I, v1.3.0). Nenhuma função lê a
+  coleta de um combustível para mostrar outro.
+- **Ordem remota**: o front da US2 só vai ao ar depois das tarefas 🙋 da Fase 2, que gravam as
+  listas de combustíveis e completam o histórico.
+  - A ordem está no quickstart: "seções 2.1 → 3 → 4 → 2.2 → 2.3 → 6 → 8".
+  - A migration A (expansão) vem em três arquivos: A1 (T004), A2 (T036, US1) e A3 (T053, US2).
+    A contração é a migration B (T078).
+- **Publicação (decisão de 15/12/2026, análise C1)**: a US1 e a US2 vão ao ar **juntas**.
+  - Sozinha, a US1 deixaria no mapa da gasolina comum os postos que não a vendem, contra o
+    Princípio I (v1.3.0).
+  - O usuário commita a fase da US1, mas só faz o push, que publica na Vercel, no fim da fase da
+    US2.
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: as fixtures reais com todos os combustíveis, o wrapper do `RadioGroup` e a
+arrumação da constituição.
+
+- [ ] T001 🔒 Ampliar `scripts/fixtures/recortar-fontes-anp.ts` com a opção `--so-combustiveis`.
+  - **O que a opção faz**:
+    1. Baixa, só para leitura, o mesmo arquivo semanal `revendas_lpc_2026_10_18-2026_10_24.xlsx`.
+    2. Grava o recorte novo `supabase/functions/_shared/fixtures/lpc-amostra-combustiveis.xlsx`,
+       com as mesmas 8 linhas iniciais e o cabeçalho.
+    3. Acrescenta a seção `lpcCombustiveis` ao `supabase/functions/_shared/fixtures/manifesto.json`.
+  - **Linhas do recorte**:
+    - todas as linhas de **3 postos da RMR** que, juntos, tenham `GASOLINA COMUM`,
+      `GASOLINA ADITIVADA`, `ETANOL`, `DIESEL S10`, `GNV` (unidade `R$ / m³`) e `GLP` (unidade
+      `R$ / 13 kg`);
+    - 2 linhas de fora da RMR com `GNV` e `DIESEL S10`.
+  - **Manifesto**: registra o grupo, o produto, a unidade e o preço bruto de cada linha. Se a
+    semana não tiver `DIESEL S500` na RMR, registra que esse caso é montado em memória nos testes.
+  - **O que não muda**: com `--so-combustiveis`, o script **não** reescreve `lpc-amostra.xlsx`,
+    `revendedores-pe-amostra.json` nem `lpc-pagina-amostra.html`, e mantém as outras seções do
+    manifesto. Os dados reais mudaram desde 02/11/2026, e os testes da 001 dependem das fixtures
+    atuais.
+  - **Rodar**: `npx tsx scripts/fixtures/recortar-fontes-anp.ts --so-combustiveis`.
+  - **Conferir** com `git diff --stat` que só os dois arquivos mudaram.
+- [ ] T002 [P] Criar `components/ui/radio-group.tsx`, o wrapper do `RadioGroup` no padrão dos
+  outros componentes de `components/ui/` (por exemplo, `toggle-group.tsx`), importando de
+  `radix-ui` (`import { RadioGroup as RadioGroupPrimitive } from "radix-ui"`).
+  - Se usar `npx shadcn@latest add radio-group`, confira que o `package.json` e o
+    `package-lock.json` **não** mudaram. Não pode entrar dependência nova (plano: "Dependências
+    novas: nenhuma").
+  - Exporta `RadioGroup` e `RadioGroupItem`, com o foco visível (`focus-visible:ring`).
+- [X] T003 [P] Antes do commit da fase, remover o comentário "Sync Impact Report (rascunho para
+  revisão; remover antes do commit)" do topo de `.specify/memory/constitution.md`.
+  - O texto da constituição v1.3.0 não muda.
+  - Avisar o usuário, que é quem commita.
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: o banco aceita os seis combustíveis, a ingestão os grava, o cadastro diz quem vende
+o quê, o histórico é completado, e o front ganha o domínio dos combustíveis, a unidade do GNV e a
+escolha guardada no aparelho.
+
+**⚠️ CRITICAL**: nenhuma história começa antes desta fase. A US2, em especial, depende das tarefas
+🙋 do fim da fase.
+
+### Banco 🔒
+
+- [ ] T004 🔒 Criar `supabase/migrations/20261215120000_combustiveis.sql` (migration A1), com um cabeçalho igual
+  ao das migrations da 001 ("ÁREA SENSÍVEL (Princípio IX): só entra depois de revisão humana") e
+  o link para `specs/002-outros-combustiveis/data-model.md`.
+  1. **`precos`**:
+     `alter table public.precos drop constraint precos_produto_check, add constraint
+     precos_produto_check check (produto in ('gasolina_comum', 'gasolina_aditivada', 'etanol',
+     'diesel_s10', 'diesel_s500', 'gnv'));`.
+     - Confirme o nome da restrição antes, no SQL Editor, com `select conname from pg_constraint
+       where conrelid = 'public.precos'::regclass;`.
+  2. **`postos`**: `alter table public.postos add column combustiveis text[] not null default
+     '{}' check (combustiveis <@ array['gasolina_comum', 'gasolina_aditivada', 'etanol',
+     'diesel_s10', 'diesel_s500', 'gnv']::text[]);`.
+  3. **`edicoes_lpc`**: `alter table public.edicoes_lpc add column combustiveis text[] not null
+     default '{gasolina_comum}' check (combustiveis <@ array[…os mesmos seis…]::text[]);`.
+  4. **Comentários**: atualizar o `comment on table public.precos` ("Coletas dos seis
+     combustíveis do LPC…") e criar `comment on column` para as duas colunas novas, com as regras
+     do data-model.
+     - `postos.combustiveis`: "os combustíveis que o cadastro diz que o posto vende, com bicos;
+       ordem fixa".
+     - `edicoes_lpc.combustiveis`: "os combustíveis que a ingestão já cobriu nesta edição".
+  5. **RLS e privilégios**: não mudam. As colunas herdam a política de cada tabela.
+
+### Testes primeiro: combustíveis, formatação e ingestão (devem falhar)
+
+- [ ] T005 [P] 🔒 Escrever `supabase/functions/_shared/combustiveis.test.ts`.
+  - **`COMBUSTIVEIS`**: os seis ids, na ordem fixa.
+  - **`combustivelDoLpc(produto: string): Combustivel | null`**:
+    - os seis nomes exatos do LPC (`GASOLINA COMUM` → `gasolina_comum`, …, `GNV` → `gnv`), com
+      espaços nas pontas aparados;
+    - `'GLP'` → `null`;
+    - `'ETANOL HIDRATADO'` → `null`;
+    - `''` → `null`.
+  - **`unidadeEsperadaLpc(c)`**: `'R$ / m³'` para `gnv` e `'R$ / litro'` para os outros cinco.
+  - **`combustiveisDoCadastro(produtos: { produto: string; qtdeBicos: number }[]):
+    Combustivel[]`**:
+    - cada nome da tabela do data-model vira o seu id;
+    - a comparação ignora acento e caixa: `'GAS NATURAL VEICULAR'`, sem acento, → `gnv`;
+    - `qtdeBicos: 0` → fora;
+    - `GASOLINA C PREMIUM`, `GASOLINA C PREMIUM ADITIVADA`, `GASOLINA DE AVIAÇÃO`, `DMA - MGO` e
+      um nome inventado → fora;
+    - `ÓLEO DIESEL B S10 - COMUM` e `- ADITIVADO` juntos → um só `diesel_s10`;
+    - o resultado vem sem repetição e na ordem fixa;
+    - o primeiro registro real de `fixtures/revendedores-pe-amostra.json` (CNPJ
+      `01457180000106`) → `['gasolina_comum', 'gasolina_aditivada', 'etanol', 'diesel_s10',
+      'gnv']`.
+- [ ] T006 [P] Escrever `features/combustiveis/domain/combustiveis.test.ts`.
+  - **`COMBUSTIVEIS`**: em cada item, `id`, `nome` (exatamente "Gasolina comum", "Gasolina
+    aditivada", "Etanol", "Diesel S10", "Diesel S500" e "GNV", FR-022), `nomeEmFrase` ("gasolina
+    comum", "gasolina aditivada", "etanol", "diesel S10", "diesel S500" e "GNV") e `unidade`
+    (`'m3'` só no `gnv`), na ordem fixa.
+  - **`resolverCombustivel(guardado)`**:
+    - `'etanol'` → `'etanol'`;
+    - `null` → `'gasolina_comum'`;
+    - `''` → `'gasolina_comum'`;
+    - `'diesel'` → `'gasolina_comum'`;
+    - `'GNV'`, em maiúsculas, → `'gasolina_comum'` (só os ids exatos valem).
+  - **Auxiliares**: `infoCombustivel(c)` devolve o item.
+  - **Paridade**, no mesmo arquivo: importa a lista de ids de
+    `supabase/functions/_shared/combustiveis.ts` (só no teste) e confere que é igual à do front,
+    na mesma ordem.
+- [ ] T007 [P] Acrescentar a `lib/formato/formato.test.ts`:
+  - `formatarPreco(4890, 'm3')` → `'R$ 4,89/m³'`, com o espaço não separável depois de `R$`;
+  - `formatarPreco(6599, 'm3')` → `'R$ 6,599/m³'`;
+  - `formatarPreco(6590)` e `formatarPreco(6590, 'litro')` → `'R$ 6,59'`, como hoje;
+  - `formatarPrecoAcessivel(4890, 'm3')` → `'R$ 4,89 por metro cúbico'`;
+  - `formatarPrecoAcessivel(6590, 'litro')` → `'R$ 6,59'`;
+  - `separarMoeda('R$ 4,89/m³')` → `{ simbolo: 'R$', valor: '4,89/m³' }`;
+  - `formatarVariacao({ diferencaMilesimos: 100, percentual: 2.1, desde: '2026-10-13' }, {
+    unidade: 'm3' })` → `'+R$ 0,10/m³ (+2,1%) desde 13/10/2026'`;
+  - o mesmo com `{ unidade: 'm3', acessivel: true }` → `'+R$ 0,10 por metro cúbico (+2,1%)
+    desde 13/10/2026'`;
+  - `formatarVariacao(v)`, sem opções, e `formatarVariacao(v, { unidade: 'litro' })` → o texto da
+    001, sem sufixo.
+- [ ] T008 [P] 🔒 Atualizar `supabase/functions/_shared/lpc.test.ts`.
+  - **No describe "recorte real"**:
+    - as linhas `rmr_etanol` e `rmr_gasolina_aditivada` do `lpc-amostra.xlsx` passam a ser
+      **válidas**, com `combustivel` = `etanol` e `gasolina_aditivada`;
+    - ajuste as contagens esperadas de `validas` e `naRegiao`;
+    - toda linha válida traz `combustivel`.
+  - **Describe novo "seis combustíveis"**, com `fixtures/lpc-amostra-combustiveis.xlsx`:
+    - o GNV com `R$ / m³` é aceito;
+    - o GLP da RMR não está em `validas` nem em `rejeitadas`, e está em
+      `ignoradasNaRegiao.GLP`;
+    - `porCombustivel` conta as válidas de cada combustível, com zero nos ausentes;
+    - `naRegiao` conta só as linhas da RMR dos seis;
+    - as linhas de fora da RMR não entram em nenhuma contagem da região.
+  - **Em memória**, sobre cópias das linhas:
+    - GNV com `R$ / litro` → `unidade_inesperada`;
+    - ETANOL com `R$ / m³` → `unidade_inesperada`;
+    - o mesmo CNPJ e a mesma data com GASOLINA COMUM e ETANOL → as duas válidas;
+    - o mesmo CNPJ, data e combustível com preços diferentes → as duas viram
+      `conflito_mesma_data`;
+    - o mesmo combustível com o mesmo preço → uma só;
+    - uma linha da RMR `DIESEL S500` montada → válida;
+    - o produto `ETANOL HIDRATADO` na RMR → em `ignoradasNaRegiao`, sem rejeição.
+- [ ] T009 [P] 🔒 Atualizar `supabase/functions/_shared/revendedores.test.ts`.
+  - **Registros reais da fixture**: o `posto` ganha `combustiveis` (o primeiro registro → os
+    cinco do T005) e `produtosInvalidos: false`. Ajuste as igualdades profundas existentes.
+  - **Em cópias em memória**, o registro continua `{ tipo: 'valido' }` em todos estes casos:
+    - `produtos` ausente → `combustiveis: []`, `produtosInvalidos: true`;
+    - `produtos: 'x'` → `[]` e `true`;
+    - um item sem `produto` → `[]` e `true`;
+    - `qtdeBicos: -1` ou `qtdeBicos: '4'` (texto) → `[]` e `true`;
+    - `produtos: []` → `[]` e `false`;
+    - só GNV com 0 bicos → `[]` e `false`.
+- [ ] T010 [P] 🔒 Atualizar `supabase/functions/_shared/lote-precos.test.ts`.
+  - **`classificarLote`**: as linhas e as `ColetaExistente` têm `combustivel`.
+    - Uma coleta gravada de `gasolina_comum` não bloqueia a linha de `etanol` do mesmo CNPJ e
+      data: ela vai para `novas`.
+    - O conflito só acontece no mesmo combustível.
+    - `semPosto` conta como antes.
+  - **`decidirEdicao`**, com `existente: { status, combustiveis } | null`:
+    - `concluida` com `['gasolina_comum']` → `'completar'`, mesmo com `periodo.fim < janelaDesde`;
+    - `concluida` com os seis → `'ja_processada'`;
+    - `em_andamento` → `'retomar'`;
+    - `fora_da_janela` → `'ja_processada'`;
+    - `null` com o período antes da janela → `'fora_da_janela'`;
+    - `null` dentro da janela → `'nova'`.
+- [ ] T011 [P] 🔒 Atualizar `supabase/functions/_shared/retrato-postos.test.ts`.
+  - `PostoGravado` e `PostoNormalizado` têm `combustiveis`.
+  - Um posto igual com a lista diferente → `atualizar`.
+  - A lista igual → `inalterados`.
+  - O gravado com `[]` e o recebido com uma lista, que é a primeira execução depois da
+    migration → `atualizar`.
+  - A regra dos 80% não muda.
+- [ ] T012 [P] Escrever `features/combustiveis/viewmodels/useCombustivel.test.tsx`, com Testing
+  Library e `renderHook`.
+  - **Leitura**:
+    - sem nada guardado → `combustivel: 'gasolina_comum'`, `nome: 'Gasolina comum'` e
+      `anuncio: null`;
+    - com `localStorage['gasosinha-combustivel'] = 'etanol'` → `'etanol'`;
+    - com um valor inválido → `'gasolina_comum'`.
+  - **`escolher('gnv')`**:
+    - grava a chave;
+    - atualiza o `combustivel`;
+    - faz o `anuncio` virar "Mostrando os preços de GNV" (para `etanol`: "Mostrando os preços de
+      etanol");
+    - chama `performance.mark('gasosinha:combustivel-trocado')`.
+  - **Sincronia**: dois hooks montados ficam iguais depois de um `escolher`.
+  - **Armazenamento bloqueado**: com o `localStorage` lançando erro na leitura e na gravação,
+    vale `'gasolina_comum'`, e o `escolher` não lança e muda o valor só na memória da página.
+  - **Servidor**: o snapshot do servidor (`getServerSnapshot`) é `'gasolina_comum'`.
+
+### Implementação (até os testes acima passarem)
+
+- [ ] T013 [P] 🔒 Criar `supabase/functions/_shared/combustiveis.ts` para o T005.
+  - Contém a tabela de nomes do LPC e do cadastro do data-model e a normalização (sem acento,
+    maiúsculas e espaços aparados), reaproveitando `normalizarNomeMunicipio` de `regiao-rmr.ts`
+    ou extraindo uma função comum.
+  - Não importa nada de fora de `supabase/functions/`.
+- [ ] T014 [P] Criar `features/combustiveis/domain/combustiveis.ts` para o T006, com
+  `Combustivel`, `InfoCombustivel`, `COMBUSTIVEIS`, `resolverCombustivel` e `infoCombustivel`.
+  - Sem React e sem I/O (Princípio IV).
+- [ ] T015 [P] Implementar o T007 em `lib/formato/formato.ts`.
+  - `formatarPreco(milesimos, unidade: 'litro' | 'm3' = 'litro')`, com o sufixo `/m³` só no
+    `m3`.
+  - `formatarPrecoAcessivel(milesimos, unidade)`.
+  - `formatarVariacao(variacao, { unidade = 'litro', acessivel = false } = {})`.
+  - `separarMoeda` sem mudança de regra.
+  - Os chamadores atuais continuam iguais, porque o padrão é `'litro'`.
+- [ ] T016 🔒 Implementar o T008 em `supabase/functions/_shared/schemas.ts` e
+  `supabase/functions/_shared/lpc.ts`.
+  - **`LinhaLpcValida`** ganha `combustivel: Combustivel`.
+  - **`criarSchemaLinhaLpc(periodo)`** recebe a linha com o `combustivel` já identificado e exige
+    `unidadeEsperadaLpc(combustivel)`.
+  - **`parseArquivoLpc`**:
+    - filtra a RMR e os seis com `combustivelDoLpc`;
+    - conta os outros produtos da RMR em `ignoradasNaRegiao: Record<string, number>`, pelo nome
+      aparado e em maiúsculas;
+    - devolve `porCombustivel: Record<Combustivel, number>`, com os seis presentes;
+    - usa a chave de duplicidade `${cnpj}|${combustivel}|${dataColeta}`.
+  - **Depende de**: T013.
+- [ ] T017 🔒 Implementar o T009 em `supabase/functions/_shared/schemas.ts`.
+  - **`RevendedorAnp`** aceita `produtos` como `unknown` e valida à parte, com um schema Zod de
+    array de `{ produto: string, qtdeBicos: number int ≥ 0 }`.
+    - Se a validação falha → `combustiveis: []` e `produtosInvalidos: true`.
+    - Se passa → `combustiveisDoCadastro(produtos)` e `produtosInvalidos: false`.
+    - O registro nunca é rejeitado por causa de `produtos`.
+  - **`PostoNormalizado`** ganha `combustiveis: Combustivel[]` e `produtosInvalidos: boolean`.
+  - **Depende de**: T013 e T016 (o mesmo arquivo).
+- [ ] T018 [P] 🔒 Implementar o T010 em `supabase/functions/_shared/lote-precos.ts`.
+  - `ColetaExistente` ganha `combustivel`, e a chave interna passa a ser
+    `${cnpj}|${combustivel}|${data}`.
+  - `decidirEdicao` recebe `existente: { status: StatusEdicao; combustiveis: readonly string[] }
+    | null` e devolve `DecisaoEdicao = 'nova' | 'retomar' | 'completar' | 'ja_processada' |
+    'fora_da_janela'`.
+  - "Cobre os seis" é a lista conter todos os ids de `COMBUSTIVEIS`.
+- [ ] T019 [P] 🔒 Implementar o T011 em `supabase/functions/_shared/retrato-postos.ts`.
+  - `mesmosDados` compara também `combustiveis`, elemento a elemento, na ordem fixa.
+  - `PostoGravado` = `Omit<PostoNormalizado, 'localizacaoInvalida' | 'produtosInvalidos'> & {
+    ativo }`.
+- [ ] T020 Criar `features/combustiveis/viewmodels/useCombustivel.ts` para o T012, no mesmo
+  padrão do `features/tema/viewmodels/useTema.ts`.
+  - **Estado**: `useSyncExternalStore`, com o snapshot do servidor `'gasolina_comum'`; a leitura
+    passa por `resolverCombustivel`; a gravação tem `try/catch`.
+  - **Avisar os outros hooks**: com um assinante em memória do módulo e o evento `storage`.
+  - **Saída**: `{ combustivel, nome, opcoes, escolher, anuncio }`.
+  - **Restrição (R7)**: a escolha não vai para a URL nem para nenhuma requisição.
+  - **Depende de**: T014.
+
+### Infraestrutura de ingestão 🔒
+
+- [ ] T021 🔒 Atualizar os testes da infraestrutura **antes** da implementação; eles devem falhar.
+  - **`supabase/functions/_shared/infra/banco-em-memoria.ts`**: `precos` guarda o `produto`;
+    `postos` e `edicoes_lpc` guardam `combustiveis`, com os mesmos defaults da migration T004; há
+    o método novo `edicoesIncompletas()`.
+  - **`infra/ingestao-precos.test.ts`**:
+    - com `lpc-amostra-combustiveis.xlsx`, uma edição nova grava as linhas de cada combustível, e
+      as `contagens` trazem `por_combustivel` e `ignoradas_na_regiao.GLP`;
+    - a edição concluída fica com `combustiveis` = os seis;
+    - **`completar`**: uma edição `concluida` com `{gasolina_comum}` e as coletas de gasolina
+      comum já gravadas → `gravadas` = as linhas dos outros combustíveis, `ja_existentes` = as de
+      gasolina comum, `combustiveis` vira os seis e a URL fica em `links_lpc`;
+    - rodar de novo → `ja_processada`, sem gravar nada;
+    - nenhuma coleta existente é alterada.
+  - **`infra/sync-postos.test.ts`**:
+    - os postos gravados têm `combustiveis`;
+    - a resposta traz `produtos_invalidos`;
+    - a segunda execução seguida dá `atualizados: 0`.
+  - **`infra/sync-precos.test.ts`**: cada edição da resposta traz `por_combustivel` e
+    `ignoradas_na_regiao`.
+  - **Contagens que já existem**: os testes que usam `lpc-amostra.xlsx` mudam. Com o etanol e a
+    aditivada válidos, as 6 linhas `rmr_etanol` e `rmr_gasolina_aditivada` passam a contar em
+    `gravadas` ou em `sem_posto`, conforme o CNPJ esteja no banco em memória.
+    - Ajustar cada número esperado conferindo a linha no `manifesto.json`, sem afrouxar a
+      asserção.
+- [ ] T022 🔒 Atualizar `supabase/functions/_shared/infra/banco.ts`.
+  - **Remover a constante `PRODUTO`**:
+    - `coletasExistentes` seleciona `cnpj, produto, data_coleta, preco`, sem filtrar o produto, e
+      devolve `combustivel`;
+    - `gravarPrecos` recebe `combustivel` em cada `NovaColeta` e grava `produto: combustivel`.
+  - **Edições**:
+    - `buscarEdicao` seleciona `id, status, combustiveis`;
+    - `concluirEdicao(id, contagens, em, combustiveis)` grava a lista;
+    - método novo `edicoesIncompletas(): Promise<{ id: number; url: string; periodo: Periodo;
+      combustiveis: string[] }[]>`, que lê as edições `status = 'concluida'` que não contêm
+      todos os seis, com paginação de 1000 linhas.
+  - **Postos**: `lerPostos` e `gravarPostos` leem e gravam `combustiveis`.
+  - **Interface**: `BancoGasosinha` acompanha todas essas mudanças.
+- [ ] T023 🔒 Atualizar `supabase/functions/_shared/infra/ingestao-precos.ts`.
+  - **`completar`**: segue o caminho de "nova/retomar", sem checar a janela. Classifica o lote,
+    grava, chama `concluirEdicao` com `COMBUSTIVEIS` e registra a URL com o resultado
+    `'concluida'`.
+  - **`ContagensEdicao`**: ganha `por_combustivel` e `ignoradas_na_regiao`.
+  - **Edição nova ou retomada**: conclui com os seis.
+  - **Assinatura**: `ingerirArquivoLpc` mantém a de hoje.
+  - **Depende de**: T016, T018 e T022.
+- [ ] T024 🔒 Atualizar `supabase/functions/_shared/infra/sync-postos.ts`.
+  - As `contagens` e a resposta ganham `produtos_invalidos`, que é a quantidade de recebidos com
+    `produtosInvalidos`.
+  - **Depende de**: T017, T019 e T022.
+- [ ] T025 🔒 Acrescentar o modo `--completar` a `scripts/backfill-precos.ts`, conforme
+  [contracts/edge-functions.md](./contracts/edge-functions.md).
+  - **Argumentos**: `--completar` aceita `--dry-run` e recusa `--desde`, com erro claro.
+  - **Fluxo**:
+    1. Lê `banco.edicoesIncompletas()`.
+    2. Baixa cada `url`, com 1 s de pausa.
+    3. Com `--dry-run`, simula com `decidirEdicao` e `classificarLote`, sem gravar. Sem ele, usa
+       `ingerirArquivoLpc`.
+    4. Imprime uma tabela por semana com `situacao`, `gravadas`, `ja_existentes`, `rejeitadas`,
+       `sem_posto` e um resumo de `por_combustivel`.
+  - **Erros**: um arquivo com erro não derruba a carga. Ele é listado no fim, e o código de saída
+    é 1.
+  - **Cabeçalho**: atualizar o comentário com o uso novo.
+  - **Sem `--completar`**: o comportamento atual continua, agora com os seis combustíveis.
+  - **Depende de**: T023.
+
+### No ambiente remoto 🙋 (fim da fase)
+
+- [ ] T026 🙋 Aplicar a migration A1 (T004), conforme o quickstart, seção 2.1.
+  1. `npx supabase db push --remote --dry-run`. Só a T004 pode estar pendente.
+  2. `npx supabase db push --remote`.
+  3. Fazer as conferências do SQL da seção 2.
+  4. Regenerar os tipos com `npx supabase gen types --remote --lang typescript >
+     lib/supabase/tipos.ts`, pelo Git Bash, para sair em UTF-8 sem BOM.
+  5. Rodar `npm run typecheck`.
+  6. Confirmar que o site publicado continua funcionando.
+- [ ] T027 🙋 Publicar e rodar o `sync-postos`, conforme o quickstart, seção 3.
+  1. Fazer o deploy.
+  2. Fazer duas chamadas seguidas. Na primeira, `atualizados ≈ 404` e `produtos_invalidos: 0`.
+     Na segunda, `atualizados: 0`.
+  3. Fazer as conferências do SQL. Os valores de referência são: diesel S10 ≈ 374, diesel S500 ≈
+     2, etanol ≈ 400, aditivada ≈ 307, gasolina comum ≈ 396, GNV ≈ 108; sem gasolina comum ≈ 8;
+     lista vazia ≈ 0.
+  4. Registrar as contagens aqui.
+- [ ] T028 🙋 Publicar o `sync-precos` e chamá-lo uma vez, conforme o quickstart, seção 4.
+  - A resposta tem de ser `200`, com `edicoes: []` ou com a edição nova e `por_combustivel`
+    preenchido.
+  - Registrar a resposta aqui.
+- [ ] T029 🙋 Recarregar o histórico, conforme o quickstart, seção 4. São **duas autorizações
+  separadas**.
+  1. `--completar --dry-run`: conferir cerca de 57 semanas, `por_combustivel` nas faixas do
+     quickstart e nenhum erro de download.
+  2. `--completar`, longe das 12:00 UTC.
+  3. Depois:
+     - conferir que a contagem de `gasolina_comum` em `precos` é **a mesma de antes** (FR-004);
+     - conferir que cada combustível tem cerca de 12 meses (SC-009);
+     - rodar `--completar` de novo, que não pode achar nenhuma edição incompleta (SC-008).
+  4. Registrar o resumo aqui.
+
+**Checkpoint**: `npm run typecheck`, `npm run lint` e `npm test` verdes. Em produção, os seis
+combustíveis estão sendo gravados, os postos têm a lista de combustíveis, o histórico está
+completo e o site da 001 continua igual. O usuário commita a fase.
+
+---
+
+## Phase 3: User Story 1 — Ver todos os combustíveis no detalhe do posto (Priority: P1) 🎯 MVP
+
+**Goal**: ao abrir um posto, a pessoa vê cada combustível que ele vende, com preço, data, idade,
+fonte, variação e histórico próprios, ou "sem preço". O GNV aparece por m³.
+
+**Independent Test**: com os dados da Fase 2 carregados, abrir o detalhe de três postos:
+- um que vende vários combustíveis e tem coletas;
+- um que vende combustíveis sem coleta;
+- um que vende só um combustível.
+
+Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quickstart, seção 5,
+"Detalhe").
+
+### Tests for User Story 1 (escrever primeiro; devem falhar) ⚠️
+
+- [ ] T030 [P] [US1] Atualizar `features/postos/services/detalhe-rpc.test.ts` para o JSON novo
+  ([contracts/supabase-rpc.md](./contracts/supabase-rpc.md)).
+  - **Com `combustiveis` e `historicos`**: vira `DetalhePostoDados` com `combustiveisCadastro` e
+    `historicos` por combustível, em milésimos e da coleta mais recente para a mais antiga.
+  - **Chaves fora dos seis**: em `historicos`, são ignoradas; em `combustiveis`, são descartadas.
+  - **`coletas` presente**: é ignorada, sem erro.
+  - **Coleta com preço inválido**: lança erro.
+  - **`historicos` ausente**: vira `{}`.
+  - **JSON `null`**: devolve `null`.
+- [ ] T031 [P] [US1] Atualizar `features/postos/domain/detalhe.test.ts` para
+  `montarDetalheVM(dados, hoje, escolhido: Combustivel)`.
+  - **Tabela, cenário 1 da spec**: o cadastro tem `gasolina_comum`, `etanol` e `diesel_s10`, e há
+    coletas de gasolina comum (R$ 6,59 em 20/10/2026) e de etanol (R$ 4,59 em 20/10/2026). As
+    `combustiveis` saem nesta ordem: gasolina comum com "R$ 6,59", data, idade e fonte; etanol
+    com "R$ 4,59"; diesel S10 `semPreco: true`.
+  - **Variação**: a do etanol, com R$ 4,49 em 13/10 e R$ 4,59 em 20/10, é "+R$ 0,10 (+2,2%) desde
+    13/10/2026", calculada só com o etanol (cenário 2).
+  - **GNV**: sem cadastro e sem coleta → não aparece (cenário 3).
+    - Com coleta de R$ 4,99 → `preco: 'R$ 4,99/m³'` e `precoAcessivel: 'R$ 4,99 por metro cúbico'`
+      na linha da tabela, e "R$ 4,99/m³" no histórico (cenário 4).
+    - Com R$ 4,89 em 13/10 e R$ 4,99 em 20/10, a `variacao.texto` é "+R$ 0,10/m³ (+2,0%) desde
+      13/10/2026", e a `variacao.acessivel` diz "por metro cúbico" (R9).
+    - Os combustíveis por litro têm `precoAcessivel` igual ao `preco`.
+  - **Coleta prevalece**: uma coleta de GNV sem GNV no cadastro → o GNV aparece.
+  - **Coleta antiga**: a de etanol com mais de 28 dias → `idadeAntiga: true` (cenário 6).
+  - **Ordem fixa**: as linhas seguem a ordem fixa mesmo com os dados fora de ordem.
+  - **Foco** (FR-012 e R6):
+    - `escolhido: 'etanol'` → `emFoco.nome === 'Etanol'`, e os campos do destaque e o
+      `textoReacao` falam do etanol;
+    - `escolhido: 'gnv'` num posto sem GNV → o foco é o primeiro combustível que ele vende;
+    - um posto sem nenhum dos seis e sem coleta → `combustiveis: []`, `semCombustivel: 'O
+      cadastro da ANP não lista nenhum dos seis combustíveis para este posto.'`, sem destaque de
+      preço.
+  - **`historicos`**: só os combustíveis com coleta, na ordem fixa, cada um com `historico`,
+    `grafico` e `variacoesColetas` (formas da 001). O gráfico do GNV usa rótulos com "/m³".
+  - **`montarMetadadosPosto(dados)`**:
+    - com coletas de gasolina comum e de etanol → "Gasolina comum R$ 6,59 (20/10/2026) · Etanol R$
+      4,59 (20/10/2026) · ANP";
+    - sem coleta → "Sem preço coletado".
+- [ ] T032 [P] [US1] Atualizar `features/gasosinha/domain/reacao.test.ts` para
+  `textoReacao(reacao, variacao, temPreco, combustivel: InfoCombustivel)`.
+  - "Etanol subiu R$ 0,10 (+2,2%) desde 13/10/2026".
+  - "Gasolina comum caiu R$ 0,20 (−3,0%) desde …".
+  - O GNV usa a unidade: "GNV subiu R$ 0,10/m³ (+2,1%) desde …".
+  - A coleta estável dá "Mesmo preço da coleta de …".
+  - Sem coleta anterior e sem preço, os textos da 001 não mudam.
+  - Ajuste os testes existentes que esperam o texto antigo.
+- [ ] T033 [P] [US1] Escrever `components/posto/TabelaCombustiveis.test.tsx`.
+  - **Estrutura**: é uma `table` com a legenda "Preços por combustível" e os cabeçalhos
+    Combustível, Preço, Coleta e Variação.
+  - **Linhas**: uma por item, na ordem recebida; "sem preço" aparece como texto.
+  - **Fonte**: a sigla "ANP" é visível, e o nome completo fica em `sr-only`.
+  - **Coleta antiga**: tem o texto "coleta antiga".
+  - **Linha em foco**: tem "em foco" em `sr-only` e uma classe de destaque.
+  - **GNV**: a linha mostra "R$ 4,99/m³" num elemento `aria-hidden` e tem o `precoAcessivel`
+    ("R$ 4,99 por metro cúbico") em `sr-only`. Com a variação, vale o mesmo, com o
+    `variacao.acessivel`. Conferir com `getByRole('cell', { name: /por metro cúbico/ })`.
+  - **Restrição**: o componente não formata nada; só usa os textos do VM.
+- [ ] T034 [P] [US1] Atualizar `components/posto/DetalhePosto.test.tsx`.
+  - O destaque mostra o nome do combustível em foco.
+  - A `TabelaCombustiveis` é renderizada.
+  - O histórico tem abas, uma por combustível com coleta (`Tabs`), e trocar de aba troca a lista.
+  - Com `semCombustivel`, mostra o texto, sem preço em destaque.
+  - O texto de "sem preço" cita o combustível em foco.
+- [ ] T035 [P] [US1] Escrever `features/postos/viewmodels/useAbaHistorico.test.tsx` para
+  `useAbaHistorico(cnpj, opcoes: Combustivel[], emFoco: Combustivel)`.
+  - **Aba inicial**: a do `emFoco`, se ele está em `opcoes`; senão, a primeira das `opcoes`. Sem
+    opções, `null`.
+  - **`escolher(c)`**: troca a aba.
+  - **Recomeço**: ao mudar o `cnpj`, a aba volta à inicial.
+  - **Paginação**: o `useHistoricoPaginado` passa a receber a chave `${cnpj}:${aba}`, e a
+    paginação recomeça ao trocar de aba. Atualize o teste dele, se houver.
+
+### Implementation for User Story 1
+
+- [ ] T036 🔒 [US1] Criar `supabase/migrations/20261215120100_rpc_detalhe_combustiveis.sql`
+  (migration A2).
+  - **`create or replace function public.detalhe_posto(p_cnpj text)`**: mesmo retorno `json`,
+    `stable`, `security invoker` e `search_path`. O JSON acrescenta:
+    - `'combustiveis', p.combustiveis`;
+    - `'historicos'`: um `json_object_agg` por `produto` do `json_agg` das coletas (`data`,
+      `preco` e `fonte`), da mais recente para a mais antiga, com `'{}'::json` sem coletas.
+  - **`'coletas'`** (só gasolina comum) fica **igual**, até a migration B.
+  - **Grants**: refazer `comment on function` e manter o `grant execute` para `anon` e
+    `authenticated`.
+- [ ] T037 🙋 [US1] Aplicar a migration A2 (T036), conforme o quickstart, seção 2.2.
+  1. `npx supabase db push --remote --dry-run` e depois `--remote`.
+  2. Regenerar `lib/supabase/tipos.ts`, como no T026.
+  3. No SQL Editor, conferir num posto com várias coletas que
+     `select detalhe_posto('<cnpj>')::jsonb -> 'historicos'` tem uma chave por combustível
+     coletado.
+  4. Conferir que o site publicado continua abrindo o detalhe.
+- [ ] T038 [US1] Implementar o T030.
+  - **Tipos**: `DetalhePostoDados` em `features/postos/domain/detalhe.ts` troca `coletas` por
+    `combustiveisCadastro: Combustivel[]` e `historicos: Partial<Record<Combustivel, Coleta[]>>`,
+    conforme o data-model.
+  - **Leitura**: `features/postos/services/detalhe-rpc.ts` valida o JSON novo com Zod e ignora a
+    chave antiga `coletas`.
+  - **Comentário de `Coleta`** em `features/postos/domain/tipos.ts`: "uma coleta de um
+    combustível".
+- [ ] T039 [US1] Implementar o T032 em `features/gasosinha/domain/reacao.ts`.
+  - O nome do combustível vai no começo da frase, sem artigo.
+  - A diferença usa `formatarPreco(…, unidade)`.
+- [ ] T040 [US1] Implementar o T031 em `features/postos/domain/detalhe.ts`.
+  - **`montarDetalheVM(dados, hoje, escolhido)`**:
+    - usa uma função interna `vendeNoDetalhe(dados, c)`, que é o cadastro **ou** um histórico não
+      vazio (R3);
+    - monta `combustiveis`, `historicos`, `emFoco`, `semCombustivel` e os campos da 001 para o
+      foco.
+  - **Unidade**: vem de `infoCombustivel(c).unidade`.
+  - **Variação**: a de cada linha usa `calcularVariacao` só com o histórico daquele combustível.
+  - **Metadados**: `montarMetadadosPosto` segue o R6.
+  - **Cópia proibida**: nenhum preço é copiado de outro combustível (FR-006).
+  - **Depende de**: T038 e T039.
+- [ ] T041 [US1] Atualizar os viewmodels do detalhe.
+  - **`features/postos/viewmodels/useDetalhePosto.ts`**: lê `useCombustivel().combustivel` e
+    passa como `escolhido` ao `montarDetalheVM`. A chave e a consulta não mudam.
+  - **`features/postos/viewmodels/useAbaHistorico.ts`**: criar para o T035.
+  - **`features/postos/viewmodels/useHistoricoPaginado.ts`**: recebe a chave
+    `${cnpj}:${combustivel}`.
+  - **Depende de**: T020 e T040.
+- [ ] T042 [P] [US1] Criar `components/posto/TabelaCombustiveis.tsx` para o T033.
+  - Mobile-first: em 320 px, as colunas Coleta e Variação quebram em duas linhas dentro da
+    célula, sem rolagem horizontal da página.
+  - No GNV, o texto visível fica `aria-hidden`, e o `sr-only` traz o `precoAcessivel` e o
+    `variacao.acessivel` (R9).
+  - Contraste AA.
+  - Só renderiza.
+- [ ] T043 [US1] Atualizar `components/posto/DetalhePosto.tsx` e
+  `components/posto/PainelDetalhe.tsx` para o T034.
+  - **Destaque**: mostra o nome do combustível em foco.
+  - **Ordem**: depois vêm a `TabelaCombustiveis` e o histórico em `Tabs`
+    (`components/ui/tabs.tsx`). Cada aba reaproveita `GraficoHistorico`, `GradeVariacoes` e
+    `HistoricoPrecos`.
+  - **Hooks**: o `PainelDetalhe` chama `useAbaHistorico` e passa a aba e o `escolher` ao
+    `DetalhePosto`.
+  - **Texto de "sem preço"**: deixa de citar a gasolina comum fixa e passa a citar o combustível
+    em foco ("A ANP ainda não coletou o preço de etanol neste posto.", com o `nomeEmFrase`).
+  - **Depende de**: T041 e T042.
+- [ ] T044 [US1] Atualizar `app/postos/[cnpj]/page.tsx`.
+  - Leia antes `node_modules/next/dist/docs/01-app/01-getting-started/14-metadata-and-og-images.md`.
+  - O `generateMetadata` usa o `montarMetadadosPosto` novo, chamado em
+    `features/postos/viewmodels/detalhe-posto.server.ts`. Esse arquivo também lê o detalhe pelo
+    serviço do T038, sem a chave `coletas`.
+  - No servidor, o detalhe é renderizado com o foco `gasolina_comum`, pelo snapshot do servidor
+    do `useCombustivel`. Confira no `npm run build` que não há erro de hidratação nem de
+    pré-render (as Cache Components não leem `localStorage` no servidor).
+- [ ] T045 [US1] Validar a US1.
+  1. Rodar `npm run typecheck`, `npm run lint` e `npm test`.
+  2. Rodar `npm run dev` com o banco da Fase 2 e seguir o quickstart, seção 5, "Detalhe": os
+     cenários 1 a 7, inclusive o 7, de leitor de tela, com o NVDA ou o leitor do sistema.
+  3. Rodar `npm run build`.
+
+**Checkpoint**: a US1 funciona sozinha. O mapa ainda é o da 001 (gasolina comum), e o detalhe
+mostra todos os combustíveis.
+- O usuário commita a fase, **sem o push**: a US1 só vai ao ar junto com a US2 (convenção
+  "Publicação", análise C1).
+- Até lá, o front publicado continua sendo o da 001.
+
+---
+
+## Phase 4: User Story 2 — Escolher o combustível no mapa (Priority: P2) 🎯 MVP (publicada com a US1)
+
+**Goal**: a pessoa escolhe um dos seis combustíveis. O mapa, a lista, a régua e o "mais barato"
+passam a usar só ele e mostram só os postos que o vendem. A escolha fica lembrada no aparelho.
+
+**Independent Test**: no mapa, trocar entre os seis combustíveis e conferir:
+- os marcadores, a lista, a régua e o "mais barato";
+- que os postos que não vendem o combustível somem;
+- que a troca não faz requisição;
+- que a escolha continua depois de fechar e reabrir.
+
+O roteiro é o quickstart, seção 5, "Seletor".
+
+### Tests for User Story 2 (escrever primeiro; devem falhar) ⚠️
+
+- [ ] T046 [P] [US2] Escrever `features/postos/domain/combustivel-do-posto.test.ts`.
+  - **`vendeCombustivel(posto, c)`**:
+    - verdadeiro pelo cadastro;
+    - verdadeiro por haver coleta, mesmo sem o cadastro;
+    - falso sem os dois.
+  - **`postosDoCombustivel(postos, c)`**:
+    - devolve só os postos que vendem, com `combustivel: c`, `coletaAtual` e `coletaAnterior`
+      **daquele** combustível;
+    - um posto que vende sem coleta → sem `coletaAtual` ("sem preço");
+    - o posto com etanol a R$ 4,59 e gasolina a R$ 6,59, na visão do etanol → `coletaAtual` de
+      4590, e nunca 6590 (FR-006);
+    - na visão `gasolina_comum`, o posto com o cadastro `['etanol', 'diesel_s10']` e sem coleta
+      de gasolina **não** aparece (cenário 7 da US2 e FR-015);
+    - o mesmo posto aparece na visão `etanol`;
+    - um posto sem nenhum dos seis → não aparece em nenhuma visão;
+    - a ordem de entrada é mantida.
+- [ ] T047 [P] [US2] Atualizar `features/postos/services/linha-postos.test.ts` para a linha do RPC
+  `postos_com_combustiveis_na_area`.
+  - **Linha completa**: `combustiveis` e `coletas` com duas entradas viram
+    `PostoComCombustiveis`, com `coletas.etanol.atual` e `anterior` em milésimos.
+  - **Entradas descartadas** (o combustível fica sem coleta):
+    - uma entrada sem `fonte`;
+    - uma entrada com preço inválido;
+    - uma chave fora dos seis.
+  - **`preco_anterior: null`**: vira só `atual`.
+  - **`coletas` nulo ou `{}`**: vira `{}`.
+  - **Linha sem CNPJ, nome ou coordenada**: vira `null`, como na 001.
+- [ ] T048 [P] [US2] Atualizar `features/postos/domain/rotulos.test.ts` e
+  `features/postos/viewmodels/montar-vm.test.ts`.
+  - **`PostoNoMapa.combustivel`**: todas as fábricas de posto dos testes ganham `combustivel:
+    'gasolina_comum'`, e os textos da 001 continuam iguais.
+  - **`nomeAcessivelMarcador`**:
+    - no etanol → "…, etanol R$ 4,59 há 3 d, coletado em 20/10/2026";
+    - no GNV → "…, GNV R$ 4,89 por metro cúbico há 2 d, coletado em …";
+    - o "mais barato da área" continua no fim.
+  - **`partesRotuloMarcador`** no GNV → `preco: 'R$ 4,89/m³'`.
+  - **`montarGruposLista` e `montarRegua`** no GNV:
+    - o `preco` do item, o `menor` e o `maior` da régua levam "/m³";
+    - a `diferenca` curta não leva;
+    - o `acessivel` de `acimaDoMaisBarato` diz "por metro cúbico";
+    - o texto completo da variação usa `formatarVariacao(…, { unidade: 'm3' })`.
+  - **`montarMarcadores` com um `selecionado` fora da lista** (o posto aberto não vende o
+    combustível escolhido): nenhum marcador sai marcado, nenhum marcador é criado para ele, e
+    nada lança.
+- [ ] T049 [P] [US2] Atualizar `features/postos/viewmodels/useListaPostos.test.tsx` para
+  `useListaPostos(postos, hoje, { combustivel, totalNaArea })`.
+  - O `subtitulo` é "Área visível do mapa · Etanol".
+  - Com 0 postos e `totalNaArea: 0` → `vazia: true`, `textoVazia: 'Nenhum posto nesta área'`.
+  - Com 0 postos e `totalNaArea: 5` no GNV → `textoVazia: 'Nenhum posto desta área vende GNV'`.
+  - Os grupos e a régua continuam como na 001.
+- [ ] T050 [P] [US2] Escrever `components/combustivel/SeletorCombustivel.test.tsx`.
+  - **Estrutura**: há um `radiogroup` com o nome "Combustível" e seis `radio` com os nomes do
+    FR-022, na ordem fixa; o escolhido está `checked`.
+  - **Teclado**: a seta para a direita move a escolha e chama `onEscolher('gasolina_aditivada')`.
+  - **Clique**: clicar em "GNV" chama `onEscolher('gnv')`.
+  - **Foco**: fica visível.
+  - **`AnuncioCombustivel`**: renderiza o texto num elemento `aria-live="polite"`.
+  - **`FolhaCombustivel`**:
+    - com `aberta`, tem um diálogo com o título "Escolher combustível";
+    - Esc chama `onFechar`.
+- [ ] T051 [P] [US2] Atualizar `components/lista/PilulaLista.test.tsx`.
+  - **`PilulaCelular`**:
+    - mostra o combustível;
+    - tem o botão com o nome acessível "Combustível: Etanol. Trocar", que chama
+      `onTrocarCombustivel`;
+    - em 320 px, o nome aparece inteiro.
+  - **`PilulaLista`**: mostra "Etanol" junto do título.
+  - Os casos de carregando, vazio e erro da 001 continuam passando.
+- [ ] T052 [P] [US2] Atualizar `components/lista/ListaPostos.test.tsx`.
+  - O slot `seletor` é renderizado no cabeçalho.
+  - O subtítulo vem da prop, e não está mais fixo em "gasolina comum".
+  - A lista vazia mostra o `textoVazia` com "Ver a região inteira".
+
+### Implementation for User Story 2
+
+- [ ] T053 🔒 [US2] Criar `supabase/migrations/20261215120200_rpc_postos_com_combustiveis.sql`
+  (migration A3), com a função `public.postos_com_combustiveis_na_area(oeste, sul, leste, norte double precision)`,
+  conforme o contrato.
+  - **Base**: a mesma CTE `area`, com o arredondamento para fora em `numeric`, o recorte da RMR
+    `[-35.32, -8.66, -34.74, -7.40]` e a área inválida, que não devolve nada. Também os mesmos
+    filtros `ativo` e `localizacao is not null`, a ordem por `cnpj`, `stable`, `security invoker`
+    e `search_path`.
+  - **Colunas**: `combustiveis text[]`, que é `p.combustiveis`, e `coletas json`.
+  - **`coletas`**: um `json_object_agg` por produto com `preco_atual`, `data_atual`, `fonte`,
+    `preco_anterior` e `data_anterior`, tirados das duas coletas mais recentes de **cada**
+    produto. Pode ser uma lateral com `row_number() over (partition by produto order by
+    data_coleta desc) <= 2`, que usa o índice único de `precos`. Sem coletas, devolve `'{}'::json`.
+  - **O que não muda**: o `postos_na_area` antigo fica **intocado** até a migration B.
+  - **Grants**: `comment on function` e `grant execute` para `anon` e `authenticated`.
+- [ ] T054 🙋 [US2] Aplicar a migration A3 (T053), conforme o quickstart, seção 2.3.
+  1. `db push --dry-run` e depois `--remote`.
+  2. Regenerar `lib/supabase/tipos.ts`.
+  3. No SQL Editor, `select count(*) from postos_com_combustiveis_na_area(-35.32, -8.66, -34.74,
+     -7.40)`, que tem de dar cerca de 403 (postos ativos com localização).
+  4. Medir o tamanho da resposta pela API pública, com a chave publishable. É um `curl.exe -s
+     -o NUL -w "%{size_download}"` com `Accept-Encoding: gzip` e sem, em
+     `/rest/v1/rpc/postos_com_combustiveis_na_area`.
+  5. Registrar o tamanho aqui e comparar com a estimativa do R5 (cerca de 230 KB sem compressão).
+- [ ] T055 [US2] Atualizar os tipos em `features/postos/domain/tipos.ts`.
+  - `PostoNoMapa` ganha `combustivel: Combustivel`, obrigatório.
+  - Novo `PostoComCombustiveis`, conforme o data-model.
+  - **Atualizar os testes existentes** que montam `PostoNoMapa`, achando-os com `grep -rln
+    "coletaAtual\|PostoNoMapa" features components`, para passarem `combustivel:
+    'gasolina_comum'`. Os testes da 001 continuam verdes sem mudar o que esperam.
+- [ ] T056 [US2] Criar `features/postos/domain/combustivel-do-posto.ts` para o T046.
+  - Contém `vendeCombustivel` e `postosDoCombustivel`.
+  - Puro e sem I/O.
+  - **Depende de**: T014 e T055.
+- [ ] T057 [US2] Implementar o T047 em `features/postos/services/linha-postos.ts`, com a
+  `LinhaPostosComCombustiveis` e a `linhaParaPostoComCombustiveis`.
+  - **`features/postos/services/postos.service.ts`**: `buscarPostosNaArea` passa a chamar
+    `postos_com_combustiveis_na_area` e devolve `PostoComCombustiveis[]`.
+  - **`features/postos/viewmodels/chaves.ts`**: a chave fica
+    `['postos-com-combustiveis', ...bbox]`.
+- [ ] T058 [US2] Implementar o T048 em `features/postos/domain/rotulos.ts` e
+  `features/postos/viewmodels/montar-vm.ts`.
+  - A unidade e o `nomeEmFrase` vêm de `infoCombustivel(posto.combustivel)`.
+  - Na régua, vêm do primeiro posto, porque todos são do mesmo combustível.
+  - Nada mais muda na ordenação, no agrupamento e no "mais barato".
+- [ ] T059 [US2] Atualizar `features/postos/viewmodels/usePostosNaArea.ts`.
+  - **Antes de qualquer outro cálculo**: lê `useCombustivel()` e aplica
+    `postosDoCombustivel(dados, combustivel)` dentro de um `useMemo`.
+  - **`totalNaArea`**: expõe a contagem dos postos visíveis antes do filtro.
+  - **Troca de combustível**: não refaz a consulta, porque a chave continua sendo só a área.
+  - **Posto selecionado que não vende o escolhido**:
+    - o marcador dele sai do mapa, e o `selecionado` não força a volta dele;
+    - nada fecha o painel do detalhe, porque a troca não muda a URL;
+    - o destaque do detalhe passa ao primeiro combustível que o posto vende, como o T031 já
+      testa;
+    - o T048 testa o caso no `montarMarcadores`.
+  - **Marca de desempenho**: em `components/mapa/MapaPostos.tsx`, gravar
+    `performance.mark('gasosinha:marcadores-do-combustivel')` quando os marcadores de um
+    combustível recém-escolhido estiverem na tela (efeito depois da pintura), sem afetar a marca
+    `gasosinha:marcadores-na-tela` da 001.
+  - **Depende de**: T020, T056 e T057.
+- [ ] T060 [US2] Implementar o T049 em `features/postos/viewmodels/useListaPostos.ts`, com o
+  `subtitulo` e o `textoVazia`.
+- [ ] T061 [P] [US2] Criar, para o T050:
+  - `components/combustivel/SeletorCombustivel.tsx`, sobre `components/ui/radio-group.tsx`. São
+    chips com o ícone de marcação no escolhido e alvos de pelo menos 44 px no celular. Quebram em
+    linhas e nunca cortam o nome (FR-022).
+  - `components/combustivel/AnuncioCombustivel.tsx`.
+  - `components/combustivel/FolhaCombustivel.tsx`, com o `Drawer` do `vaul`, como a
+    `FolhaLista`.
+  - Os três só renderizam.
+- [ ] T062 [US2] Implementar o T051 e o T052.
+  - **`components/lista/ListaPostos.tsx`**: o slot `seletor`, o `subtitulo` da prop e o
+    `textoVazia`.
+  - **`components/lista/PilulaLista.tsx`**:
+    - a `PilulaLista` mostra o combustível;
+    - a `PilulaCelular` ganha o botão do combustível e quebra em duas linhas em 320 px, se
+      preciso.
+  - **`components/mapa/BarraApp.tsx`**: a variante `celular` deixa de ter "Gasolina comum" fixo e
+    recebe o nome do combustível por prop.
+- [ ] T063 [US2] Ligar tudo em `components/mapa/TelaMapa.tsx`.
+  - **Combustível**: chama `useCombustivel()` e passa o `<SeletorCombustivel>` ao slot da
+    `ListaPostos` (computador), o nome às pílulas e o `<AnuncioCombustivel>` com o `anuncio`.
+  - **Celular**: a `<FolhaCombustivel>`, com o estado `aberta` em memória. Fechar devolve o foco
+    ao botão da pílula.
+  - **Lista**: `totalNaArea` e `combustivel` vão ao `useListaPostos`.
+  - **Textos fixos**: trocar o `h1` `sr-only` para "Gasosinha: preço dos combustíveis nos postos
+    da Região Metropolitana do Recife" e a descrição em `app/layout.tsx` para "…com o preço dos
+    combustíveis, a data da coleta e como o preço variou." (contrato de UI, "Textos fixos que
+    mudam").
+  - **Depende de**: T059 a T062.
+- [ ] T064 [US2] Validar a US2.
+  1. Rodar `npm run typecheck`, `npm run lint` e `npm test`.
+  2. Seguir o quickstart, seção 5, "Seletor", com todos os itens: GNV, os 8 postos sem gasolina
+     comum, a navegação privada e o celular em 360 px e 320 px.
+  3. Conferir no Network que a troca não faz requisição.
+  4. Conferir o teclado e o anúncio com o leitor de tela (seção 9).
+  5. Rodar `npm run build`.
+
+**Checkpoint**: as US1 e US2 funcionam. O usuário commita a fase e faz o push, que publica a US1 e
+a US2 **juntas** (T075). A Fase 2 já gravou as listas e o histórico.
+
+---
+
+## Phase 5: User Story 3 — Etanol compensa? (Priority: P3)
+
+**Goal**: no detalhe, quando o posto tem coleta de etanol e de gasolina comum na mesma data, o
+site mostra o percentual e a conclusão pela regra dos 70%, com a data.
+
+**Independent Test**: abrir postos com pares abaixo, igual e acima de 70% e postos sem par.
+Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 da US3).
+
+**Depende de**: US1 (o VM do detalhe com vários combustíveis).
+
+### Tests for User Story 3 (escrever primeiro; devem falhar) ⚠️
+
+- [ ] T065 [P] [US3] Escrever `features/postos/domain/etanol-gasolina.test.ts` para
+  `compararEtanolGasolina(etanol: Coleta[], gasolina: Coleta[]): ComparacaoEtanol | null`.
+  - **Arredondamento**:
+    - 4490 / 6590 em 20/10 → `{ data: '2026-10-20', percentual: 68.1, compensa: 'etanol' }`;
+    - 4790 / 6590 → `72.7` e `'gasolina'`;
+    - 4613 / 6590, que dá 70,0% arredondado → `'etanol'`;
+    - 4620 / 6590, que dá 70,1% → `'gasolina'`.
+  - **Par**:
+    - o etanol em 20/10 e a gasolina em 13/10 → `null`;
+    - pares em 13/10 e 20/10 → usa 20/10;
+    - um par em 13/10 e só etanol em 27/10 → usa 13/10.
+  - **Listas vazias**: dão `null`.
+  - **Restrição**: a conta é feita com inteiros, reaproveitando `percentualComUmaCasa`.
+- [ ] T066 [P] [US3] Acrescentar a `features/postos/domain/detalhe.test.ts` o
+  `comparacaoEtanol` do VM.
+  - **Com par**:
+    - `texto` = "O etanol custa 68,1% do preço da gasolina comum. Pela regra dos 70%, o etanol
+      compensa. Coletas de 20/10/2026.";
+    - `aviso` = "A regra dos 70% é uma referência geral: o rendimento varia com o carro.";
+    - o par com mais de 28 dias → `idadeAntiga: true`.
+  - **Vende os dois e não há par** → `{ semPar: 'Não há coleta de etanol e de gasolina comum na
+    mesma data para comparar.' }`.
+  - **Não vende os dois** → `null`.
+- [ ] T067 [P] [US3] Escrever `components/posto/ComparacaoEtanol.test.tsx`.
+  - Renderiza o `texto` e o `aviso` como texto.
+  - O ícone é `aria-hidden`.
+  - A conclusão está no texto, e não só na cor.
+  - Com `semPar`, mostra só a frase.
+  - Com `idadeAntiga`, mostra o destaque de coleta antiga com ícone e texto, como na 001.
+
+### Implementation for User Story 3
+
+- [ ] T068 [US3] Criar `features/postos/domain/etanol-gasolina.ts` para o T065.
+  - Puro.
+  - Usa `percentualComUmaCasa` de `variacao.ts` e compara o percentual arredondado com 70,0.
+- [ ] T069 [US3] Implementar o T066 em `features/postos/domain/detalhe.ts`.
+  - Os textos vêm de `lib/formato` (`formatarPercentualSemSinal` e `formatarData`).
+  - A idade vem de `calcularIdade`.
+  - **Depende de**: T040 e T068.
+- [ ] T070 [US3] Criar `components/posto/ComparacaoEtanol.tsx` para o T067 e encaixá-lo em
+  `components/posto/DetalhePosto.tsx`, logo depois da `TabelaCombustiveis`.
+- [ ] T071 [US3] Validar a US3.
+  1. Rodar `npm run typecheck`, `npm run lint` e `npm test`.
+  2. Seguir o quickstart, seção 5, "Etanol compensa?", conferindo pelo menos um posto contra a
+     conta à mão.
+  3. Conferir a comparação com o leitor de tela.
+
+**Checkpoint**: as três histórias funcionam. O usuário commita a fase.
+
+---
+
+## Phase 6: Polish & Cross-Cutting Concerns
+
+**Purpose**: publicação, medições, auditoria, limpeza do contrato antigo e documentação.
+
+- [ ] T072 [P] Atualizar o `README.md`, em pt-BR, com:
+  - os seis combustíveis;
+  - o seletor e a escolha guardada no aparelho;
+  - a regra dos 70%;
+  - a unidade do GNV;
+  - na parte de operação, o `backfill-precos.ts --completar` e a ordem remota do quickstart.
+- [ ] T073 [P] Atualizar `docs/proximas-features.md`, marcando a frente 2 (outros combustíveis)
+  como entregue na feature 002, com o link para `specs/002-outros-combustiveis/`. Manter a frente
+  3 (comunidade) como estudo.
+- [ ] T074 Fazer a auditoria da constituição v1.3.0 (Quality Gates) sobre o diff da feature.
+  - **Os itens a conferir**:
+    1. Todo preço exibido de qualquer combustível tem data e fonte, e o GNV tem a unidade.
+    2. Nenhum segredo vai para o cliente.
+    3. As tabelas e os RPCs só têm leitura para `anon`.
+    4. A posição não aparece em nenhum armazenamento. A chave `gasosinha-combustivel` não é
+       posição.
+    5. Não há regra de negócio em componente.
+    6. Nenhum preço é copiado entre combustíveis.
+    7. Quem não vende o combustível exibido não aparece na visão dele.
+    8. Toda tela nova (seletor, folha, tabela e comparação) passa em celular, teclado, contraste,
+       `prefers-reduced-motion` e nos estados de carregando, vazio, erro e "sem preço".
+  - **Registrar** o resultado aqui.
+- [ ] T075 🙋 Publicar o front na Vercel, pelo push do usuário (quickstart, seção 6).
+  - **Primeira publicação da 002**: no checkpoint da US2, logo depois do T064. Ela leva a US1 e a
+    US2 **juntas**. A US1 nunca vai ao ar sozinha (análise C1).
+  - **US3**: vai no push seguinte, depois do T071.
+  - **Depois de cada publicação**: repetir no endereço público os principais pontos do
+    quickstart, seção 5.
+- [ ] T076 🙋 Medir em produção (quickstart, seção 7) e registrar os números aqui.
+  - **SC-004**: a média de 3 tentativas de `gasosinha:marcadores-na-tela`, com a CPU calibrada
+    pelo BenchmarkIndex. O limite é 3,88 s.
+  - **SC-003**: a distância entre `gasosinha:combustivel-trocado` e
+    `gasosinha:marcadores-do-combustivel`, que tem de ficar abaixo de 1 s, sem requisição.
+  - **Se o SC-004 passar do limite**: abrir uma tarefa para enxugar o JSON do RPC (R12) e avisar
+    o usuário antes de qualquer mudança no contrato.
+  - **SC-007**: na primeira edição do LPC publicada depois do T028, conferir que o
+    `sync-precos-diario` a gravou sozinho em até 48 h, com `por_combustivel` preenchido nos
+    combustíveis coletados.
+    - A consulta é `select contagens from execucoes_sync where fonte = 'precos' order by
+      iniciada_em desc limit 1;` (quickstart, seção 4).
+    - Registrar a data de publicação e a data da gravação.
+- [ ] T077 Conferir a acessibilidade (quickstart, seção 9): teclado, leitor de tela, contraste AA
+  dos chips, da tabela e da comparação, e o Lighthouse de acessibilidade em 100 na home e na
+  página do posto. Registrar aqui.
+- [ ] T078 🔒 Criar a migration B, `supabase/migrations/<timestamp do dia>_limpeza_rpc_001.sql`,
+  com um timestamp maior que os anteriores.
+  - `drop function public.postos_na_area(double precision, double precision, double precision,
+    double precision);`.
+  - `create or replace function public.detalhe_posto(p_cnpj text)` igual à T036, **sem** a chave
+    `'coletas'`.
+  - **Só depois do T075**.
+- [ ] T079 🙋 Aplicar a T078 (quickstart, seção 8).
+  1. Confirmar no Network do endereço público que só o RPC novo é chamado.
+  2. `db push --dry-run` e depois `--remote`.
+  3. Regenerar `lib/supabase/tipos.ts`. Ao rodar `npm run typecheck`, nada pode referenciar
+     `postos_na_area`.
+  4. No SQL Editor, `to_regproc('public.postos_na_area')` tem de dar `null`, e
+     `detalhe_posto('<cnpj>')::jsonb ? 'coletas'` tem de dar `false`.
+  5. Conferir que o site continua funcionando.
+
+---
+
+## Phase 7: Detalhes (ajustes de experiência apontados pelo usuário)
+
+**Purpose**: os ajustes de UI e UX que o usuário apontar durante a implementação viram tarefas
+aqui (D1, D2…), com a data em que foram apontados, salvo pedido para aplicar na hora. Um candidato
+já registrado no R8 é a posição do seletor no celular: a folha curta a partir da pílula pode
+virar outra forma, se o usuário preferir.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Fase 1)**: não depende de nada. O T001 é pré-requisito dos testes T008 e T021.
+- **Foundational (Fase 2)**: depende do Setup e **bloqueia todas as histórias**.
+  - Os testes (T005 a T012) vêm antes das implementações (T013 a T020).
+  - A infraestrutura (T021 a T025) depende das implementações do domínio da ingestão.
+  - As tarefas remotas vêm por último e nesta ordem: T026 → T027 → T028 → T029.
+- **US1 (Fase 3)**: depende da Fase 2. Não vai ao ar sozinha: é publicada junto com a US2 (C1).
+- **US2 (Fase 4)**: depende da Fase 2, com as tarefas remotas **concluídas**. Antes disso, a visão
+  de gasolina comum esconderia quase todos os postos. Não depende da US1.
+- **US3 (Fase 5)**: depende da US1 (`montarDetalheVM` com vários combustíveis).
+- **Polish (Fase 6)**: depende das histórias que forem publicadas.
+  - A T075 roda pela primeira vez no checkpoint da US2.
+  - A T076 e a T077 vêm depois dessa publicação.
+  - A T078 e a T079 só vêm depois da T075.
+- **Detalhes (Fase 7)**: quando o usuário apontar algo.
+
+### User Story Dependencies
+
+- **US1 (P1)**: só a Fase 2.
+- **US2 (P2)**: só a Fase 2. Usa o `useCombustivel` (T020), que a US1 também usa, mas sem
+  depender dela.
+- **US3 (P3)**: a US1.
+
+### Within Each User Story
+
+- Os testes vêm antes e devem falhar. Depois vem a implementação, até passarem.
+- A migration do RPC (🔒) e a aplicação (🙋) vêm antes dos serviços que chamam o RPC novo.
+- Domínio → serviços → viewmodels → componentes → ligação na tela → validação.
+
+### Parallel Opportunities
+
+- **Fase 1**: T002 e T003 em paralelo com o T001.
+- **Fase 2**:
+  - os testes T005 a T012 são todos [P];
+  - T013, T014 e T015 são [P];
+  - T018 e T019 são [P];
+  - T016 e T017 são em sequência, porque mexem no mesmo `schemas.ts`.
+- **US1**: os testes T030 a T035 são [P]; o T042 é [P] com o T038 a T041.
+- **US2**: os testes T046 a T052 são [P]; o T061 é [P] com o T055 a T060.
+- **US3**: os testes T065 a T067 são [P].
+- **Entre histórias**: depois da Fase 2, a US1 e a US2 podem andar em paralelo.
+
+---
+
+## Parallel Example: Foundational (testes primeiro)
+
+```text
+Task: "T005 Escrever supabase/functions/_shared/combustiveis.test.ts"
+Task: "T006 Escrever features/combustiveis/domain/combustiveis.test.ts (com a paridade)"
+Task: "T007 Acrescentar os casos de m³ a lib/formato/formato.test.ts"
+Task: "T008 Atualizar supabase/functions/_shared/lpc.test.ts"
+Task: "T009 Atualizar supabase/functions/_shared/revendedores.test.ts"
+Task: "T010 Atualizar supabase/functions/_shared/lote-precos.test.ts"
+Task: "T011 Atualizar supabase/functions/_shared/retrato-postos.test.ts"
+Task: "T012 Escrever features/combustiveis/viewmodels/useCombustivel.test.tsx"
+```
+
+## Parallel Example: User Story 2
+
+```text
+Task: "T046 Escrever features/postos/domain/combustivel-do-posto.test.ts"
+Task: "T047 Atualizar features/postos/services/linha-postos.test.ts"
+Task: "T048 Atualizar rotulos.test.ts e montar-vm.test.ts"
+Task: "T049 Atualizar features/postos/viewmodels/useListaPostos.test.tsx"
+Task: "T050 Escrever components/combustivel/SeletorCombustivel.test.tsx"
+Task: "T051 Atualizar components/lista/PilulaLista.test.tsx"
+Task: "T052 Atualizar components/lista/ListaPostos.test.tsx"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (Fase 2 + US1 + US2)
+
+1. **Setup e Foundational**, com as tarefas remotas T026 a T029. Em produção, os seis
+   combustíveis passam a ser gravados, os postos ganham a lista e o histórico é completado, sem
+   mudar nada no site.
+2. **US1**: o detalhe com todos os combustíveis.
+   - **Parar e validar** (T045).
+   - Commitar **sem** publicar.
+3. **US2**: o seletor no mapa.
+   - **Parar e validar** (T064).
+   - Publicar a US1 e a US2 juntas (T075).
+
+O MVP inclui a US2 porque, sozinha, a US1 deixaria no mapa da gasolina comum os postos que não a
+vendem, contra o Princípio I (v1.3.0). Foi a decisão de 15/12/2026, na análise C1.
+
+### Incremental Delivery
+
+1. Fase 2: os dados dos seis combustíveis em produção.
+2. US1: a tabela de combustíveis no detalhe. Validar e commitar, sem publicar.
+3. US2: o seletor no mapa. Validar e publicar junto com a US1.
+4. US3: a comparação etanol × gasolina. Validar e publicar.
+5. Polish: as medições, a auditoria, a limpeza do contrato antigo (migration B) e o README.
+
+Essa é a ordem de implementação pedida na spec: ingestão, tabela no detalhe, seletor e
+comparação. Só a publicação junta a US1 e a US2.
+
+### Antes do `/speckit-implement`
+
+- Ter as credenciais do projeto Supabase, usadas por T026 a T029, T037, T054 e T079, e o
+  `SUPABASE_SERVICE_ROLE_KEY` no `.env.local`, para o T029.
+- Lembrar que cada 🙋 pede uma autorização própria. O T029 pede duas: a simulação e a carga.
+
+---
+
+## Notes
+
+- **[P]**: arquivos diferentes, sem dependência de tarefa incompleta.
+- **[USx]**: liga a tarefa à história, para rastreabilidade.
+- **Marcas**: 🔒 exige revisão humana do diff, e 🙋 exige autorização para executar no ambiente
+  remoto.
+- **Testes**: confirmar que cada teste falha antes de implementar.
+- **Commits**: o trabalho é feito direto na `main`, sem branch nem worktree. O agente não commita:
+  o usuário commita ao fim de cada fase, com `npm run typecheck`, `npm run lint` e `npm test`
+  passando.
+- **Checkpoints**: parar em qualquer um para validar a história de forma independente.
+- **Registros**: os números das tarefas 🙋 (contagens, tamanhos e medições) ficam escritos na
+  própria tarefa, como na 001.

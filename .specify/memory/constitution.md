@@ -1,29 +1,7 @@
-<!--
-Sync Impact Report (rascunho para revisão; remover antes do commit)
-- Versão: 1.1.0 → 1.2.0 (MINOR: expansão material do Princípio III, sem remover nenhuma regra)
-- Princípio modificado: III. Localização É da Pessoa (mesmo título)
-  - Ampliado: a posição pode ser usada para centralizar o mapa e para mostrar um ponto com a
-    posição atual, que acompanha o movimento.
-  - Novo: a posição só é lida depois que a pessoa pede ("usar minha localização"); o site não
-    pede sozinho (antes só no FR-003 da spec).
-  - Novo: o acompanhamento para quando o site deixa de estar visível e só volta quando ele
-    reaparece.
-  - Reforçado: a posição existe só na memória da página.
-  - Sem mudança: não enviar nem guardar a posição, consultas só pela área visível e o site
-    funcionando quando a pessoa recusa a permissão.
-  - Justificativa atualizada para o novo uso.
-- Quality Gates: o item de revisão sobre a posição passa a conferir também a leitura só a pedido
-  e a parada do acompanhamento.
-- Seções adicionadas ou removidas: nenhuma.
-- Templates (.specify/templates/*): não precisam de mudança; leem a constituição na hora.
-- Pendências fora da constituição (T126 em specs/001-gas-price-map/tasks.md): atualizar o FR-004
-  da spec e o contrato do `useLocalizacao` em contracts/ui.md, que ainda dizem "apenas para
-  centralizar o mapa" e "não passa por estado React".
--->
 # Constituição do Gasosinha
 
 O Gasosinha é um site público que mostra num mapa os postos de combustível de uma região, com o
-preço da gasolina de cada posto e como esse preço variou ao longo do tempo.
+preço dos combustíveis de cada posto e como esses preços variaram ao longo do tempo.
 
 ## Princípios Fundamentais
 
@@ -36,17 +14,24 @@ preço da gasolina de cada posto e como esse preço variou ao longo do tempo.
   - a data completa e a fonte estejam na lista e no detalhe;
   - a fonte apareça numa atribuição permanente e visível na mesma tela.
 - O sistema NÃO DEVE inventar, estimar, interpolar ou arredondar preços para outro valor. Também
-  NÃO DEVE copiar o preço de um posto para outro nem preencher a lacuna com média da região, do
-  município ou da bandeira.
-- Posto sem coleta DEVE aparecer como "sem preço". O valor zero NÃO DEVE ser usado para
-  representar ausência de preço.
-- A variação de preço DEVE ser calculada apenas entre coletas reais do mesmo posto.
+  NÃO DEVE copiar o preço de um posto para outro, nem de um combustível para outro, nem preencher
+  a lacuna com média da região, do município ou da bandeira.
+- Todo preço é de um combustível, e o "sem preço" vale por combustível:
+  - um posto vende um combustível quando o cadastro oficial o lista para ele ou quando há ao menos
+    uma coleta real desse combustível naquele posto;
+  - posto que vende o combustível exibido e não tem coleta dele DEVE aparecer como "sem preço"
+    nesse combustível;
+  - posto que não vende o combustível exibido NÃO DEVE aparecer na visão desse combustível;
+  - o valor zero NÃO DEVE ser usado para representar ausência de preço.
+- A variação de preço DEVE ser calculada apenas entre coletas reais do mesmo posto e do mesmo
+  combustível.
 - Todo dado externo (arquivos, respostas de API, planilhas) DEVE passar por validação de schema
   antes de ser gravado. Registro inválido DEVE ser rejeitado e contabilizado. Ele NÃO DEVE ser
   gravado pela metade nem "corrigido" por palpite.
 
 **Justificativa**: o valor do Gasosinha está na confiança no preço mostrado. Um preço sem data ou
-sem fonte, ou um preço estimado, engana quem decide onde abastecer.
+sem fonte, ou um preço estimado, engana quem decide onde abastecer. Também engana mostrar como
+"sem preço" um combustível que o posto nem vende, ou misturar preços de combustíveis diferentes.
 
 ### II. Segredo Fica no Servidor
 
@@ -219,4 +204,4 @@ na tela. Um erro ali viola os Princípios I e II de uma vez e pode não ter volt
 - Decisões que o Princípio VI exige registrar (serviços pagos, dependências novas) DEVEM constar no
   plan.md antes da implementação.
 
-**Version**: 1.2.0 | **Ratified**: 2026-10-27 | **Last Amended**: 2026-11-09
+**Version**: 1.3.0 | **Ratified**: 2026-10-27 | **Last Amended**: 2026-12-15
