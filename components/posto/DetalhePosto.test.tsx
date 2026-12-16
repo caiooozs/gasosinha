@@ -258,6 +258,57 @@ describe("DetalhePosto", () => {
     expect(screen.getByText("1 coleta")).toBeTruthy();
   });
 
+  describe("a escolha do combustível no histórico, no celular", () => {
+    const comGraficoEtanol: DetalheVM = {
+      ...comHistorico,
+      historicos: [
+        historicoGasolina,
+        {
+          ...historicoEtanol,
+          historico: [
+            { data: "20/10/2026", preco: `R$${NBSP}4,59` },
+            { data: "13/10/2026", preco: `R$${NBSP}4,49` },
+          ],
+          grafico: {
+            ...historicoGasolina.grafico!,
+            descricao: `Etanol, preço por coleta: 13/10, R$${NBSP}4,49; 20/10, R$${NBSP}4,59. A linha tracejada marca a coleta anterior.`,
+          },
+        },
+      ],
+    };
+    const grafico = () => screen.getByRole("img", { name: /preço por coleta/ });
+
+    it("as abas ficam numa faixa que rola sozinha no celular e quebram linha no computador, sem altura fixa", () => {
+      render(<ComAbas vm={comHistorico} />);
+      const faixa = screen.getByRole("tablist", { name: "Combustível do histórico" });
+      expect(faixa.className).toContain("overflow-x-auto");
+      expect(faixa.className).toContain("flex-nowrap");
+      expect(faixa.className).toContain("md:flex-wrap");
+      // A altura fixa do shadcn (h-8) fazia a segunda linha de abas cobrir a contagem e o gráfico.
+      expect(faixa.className).not.toMatch(/(^|\s)(group-data-horizontal\/tabs:)?h-8(\s|$)/);
+    });
+
+    it("trocar de aba troca o gráfico pelo do combustível escolhido", async () => {
+      render(<ComAbas vm={comGraficoEtanol} />);
+      expect(grafico().getAttribute("aria-label")).toMatch(/^Gasolina comum/);
+      await userEvent.click(screen.getByRole("tab", { name: "Etanol" }));
+      expect(grafico().getAttribute("aria-label")).toMatch(/^Etanol/);
+    });
+
+    it("com movimento, a linha do gráfico se desenha ao abrir cada aba e o conteúdo entra suave", async () => {
+      render(<ComAbas vm={comGraficoEtanol} />);
+      await userEvent.click(screen.getByRole("tab", { name: "Etanol" }));
+      expect(grafico().querySelector('[data-parte="linha"]')?.getAttribute("class")).toContain("animate-grafico-linha");
+      expect(screen.getByRole("tabpanel").className).toContain("animate-in");
+    });
+
+    it("parado (prefers-reduced-motion), nada anima (Princípio VII)", () => {
+      render(<DetalhePosto vm={comGraficoEtanol} parado abaHistorico={{ aba: "etanol", escolher: () => {} }} />);
+      expect(grafico().innerHTML).not.toContain("animate-");
+      expect(screen.getByRole("tabpanel").className).not.toContain("animate-in");
+    });
+  });
+
   it("o gráfico das coletas recentes tem os valores para leitores de tela, e a grade mostra a variação com sinal", () => {
     render(<ComAbas vm={comHistorico} />);
     expect(screen.getByRole("img", { name: /Gasolina comum, preço por coleta: 13\/10/ })).toBeTruthy();

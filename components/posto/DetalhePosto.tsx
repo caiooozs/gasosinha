@@ -14,15 +14,40 @@ import { TabelaCombustiveis } from "./TabelaCombustiveis";
 
 const ROTULO = "text-xs leading-4 font-medium tracking-wide text-ink-3 uppercase";
 
+/*
+ * A faixa das abas do histórico, mobile first: no celular, uma linha só, que rola dentro dela (de
+ * borda a borda do cartão, com as pontas esmaecidas e sem barra), para o gráfico ficar logo abaixo
+ * da escolha; o cartão nunca rola para o lado. No computador, os chips quebram linha. `h-auto` no
+ * mesmo seletor do shadcn (`group-data-horizontal/tabs:h-8`): sem isso, a segunda linha de chips
+ * cobria a contagem e o gráfico. O `py-1` deixa o contorno de foco caber dentro da rolagem.
+ */
+const FAIXA_ABAS =
+  "flex h-auto w-auto -mx-5 min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain rounded-none bg-transparent px-5 py-1 group-data-horizontal/tabs:h-auto snap-x snap-proximity scroll-px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,transparent,black_20px,black_calc(100%-20px),transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:[mask-image:none]";
+
 // As abas do histórico como chips: a aberta é preenchida, e as outras só têm contorno (Princípio VII).
 const ABA =
-  "h-10 flex-none cursor-pointer rounded-full border border-line-strong bg-transparent px-3.5 text-sm font-semibold text-ink-2 shadow-none after:hidden hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:h-8 md:px-3 data-active:border-ink data-active:bg-ink data-active:text-bg data-active:shadow-none dark:data-active:border-ink dark:data-active:bg-ink dark:data-active:text-bg";
+  "h-10 flex-none snap-start cursor-pointer rounded-full border border-line-strong bg-transparent px-3.5 text-sm font-semibold text-ink-2 shadow-none after:hidden hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:h-8 md:px-3 data-active:border-ink data-active:bg-ink data-active:text-bg data-active:shadow-none dark:data-active:border-ink dark:data-active:bg-ink dark:data-active:text-bg";
 
 const COR_VARIACAO: Record<DirecaoVariacao, string> = {
   subiu: "text-yellow-ink",
   caiu: "text-green-ink",
   igual: "text-ink-2",
 };
+
+/**
+ * Mantém o chip da aba aberta à vista na faixa que rola no celular (por exemplo, quando o histórico
+ * abre no GNV, o último). Mexe só na rolagem horizontal da faixa, nunca na do cartão. É chamada a
+ * cada render, pelo `ref` em arrow; quando o chip já está à vista, não faz nada.
+ */
+function manterAbaAtivaVisivel(faixa: HTMLDivElement | null, parado: boolean) {
+  const ativa = faixa?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+  if (!faixa || !ativa || faixa.scrollWidth <= faixa.clientWidth) return;
+  const folga = 20;
+  const caixa = faixa.getBoundingClientRect();
+  const chip = ativa.getBoundingClientRect();
+  const desvio = chip.left < caixa.left + folga ? chip.left - caixa.left - folga : Math.max(0, chip.right - caixa.right + folga);
+  if (desvio !== 0) faixa.scrollBy({ left: desvio, behavior: parado ? "auto" : "smooth" });
+}
 
 /**
  * Detalhe do posto (FR-013 a FR-020 da 001; FR-007 a FR-012 da 002): nome, bandeira, endereço, o
@@ -137,7 +162,7 @@ export function DetalhePosto({
         <section aria-label="Histórico de preços" className="flex flex-col gap-3 border-t border-line px-5 pt-5 pb-6 md:px-4 md:pt-4 md:pb-5">
           <h3 className="font-serif text-xl font-semibold text-ink md:text-lg">Histórico</h3>
           <Tabs {...abaControlada} onValueChange={aoTrocarAba} className="gap-3">
-            <TabsList aria-label="Combustível do histórico" className="h-auto w-full flex-wrap justify-start gap-1.5 bg-transparent p-0">
+            <TabsList ref={(faixa) => manterAbaAtivaVisivel(faixa, parado)} aria-label="Combustível do histórico" className={FAIXA_ABAS}>
               {vm.historicos.map((h) => (
                 <TabsTrigger key={h.combustivel} value={h.combustivel} className={ABA}>
                   {h.nome}
@@ -147,12 +172,20 @@ export function DetalhePosto({
             {vm.historicos.map((h) => {
               const coletasVisiveis = historico ? h.historico.slice(0, historico.visiveis) : h.historico;
               return (
-                <TabsContent key={h.combustivel} value={h.combustivel} className="flex flex-col gap-3 text-base">
+                <TabsContent
+                  key={h.combustivel}
+                  value={h.combustivel}
+                  className={cn(
+                    "flex flex-col gap-3 text-base",
+                    // A troca de combustível entra suave; o gráfico se desenha de novo (FR-011).
+                    !parado && "animate-in duration-200 fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none",
+                  )}
+                >
                   {/* ink-2: sobre o vidro, ink-3 pode ficar abaixo de 4,5:1. */}
                   <p className="text-sm text-ink-2">
                     {h.historico.length} {h.historico.length === 1 ? "coleta" : "coletas"}
                   </p>
-                  {h.grafico && <GraficoHistorico grafico={h.grafico} />}
+                  {h.grafico && <GraficoHistorico grafico={h.grafico} animar={!parado} />}
                   {h.variacoesColetas.length > 0 && <GradeVariacoes itens={h.variacoesColetas} />}
                   {/* A lista traz todas as coletas (FR-014); o gráfico e a grade, só as mais recentes. */}
                   {h.grafico && <p className={cn(ROTULO, "pt-1")}>Todas as coletas</p>}

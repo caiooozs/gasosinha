@@ -125,6 +125,36 @@ describe("TabelaCombustiveis", () => {
     expect(within(gnv).getByRole("cell", { name: /0,10 por metro cúbico \(\+2,0%\) desde 13\/10\/2026/ })).toBeTruthy();
   });
 
+  describe("mobile first (o cartão tem 320 px úteis no celular e 304 px no computador)", () => {
+    it("cada combustível é um bloco de duas colunas: nome e preço em cima, coleta e variação embaixo", () => {
+      render(<TabelaCombustiveis linhas={linhas} emFoco="gasolina_comum" />);
+      const gasolina = linhaDe("Gasolina comum");
+      expect(gasolina.className).toMatch(/(^|\s)grid(\s|$)/);
+      expect(gasolina.className).toContain("grid-cols-2");
+      // A ordem das células segue a leitura do bloco: nome, preço, coleta, variação.
+      expect([...gasolina.children].map((c) => c.getAttribute("role"))).toEqual(["rowheader", "cell", "cell", "cell"]);
+    });
+
+    it("os cabeçalhos das colunas ficam só para leitores de tela, porque o bloco não tem colunas visuais", () => {
+      const { container } = render(<TabelaCombustiveis linhas={linhas} emFoco="gasolina_comum" />);
+      expect(container.querySelector("thead")?.className).toContain("sr-only");
+    });
+
+    it("com o display trocado pelo CSS, os papéis da tabela ficam explícitos (a semântica não se perde)", () => {
+      const { container } = render(<TabelaCombustiveis linhas={linhas} emFoco="gasolina_comum" />);
+      expect(container.querySelector("table")?.getAttribute("role")).toBe("table");
+      for (const grupo of container.querySelectorAll("thead, tbody")) expect(grupo.getAttribute("role")).toBe("rowgroup");
+      for (const linha of container.querySelectorAll("tr")) expect(linha.getAttribute("role")).toBe("row");
+      for (const th of container.querySelectorAll("thead th")) expect(th.getAttribute("role")).toBe("columnheader");
+    });
+
+    it("a variação e o selo de idade podem quebrar linha; só o preço não quebra", () => {
+      const { container } = render(<TabelaCombustiveis linhas={linhas} emFoco="gasolina_comum" />);
+      const semQuebra = [...container.querySelectorAll("tbody .whitespace-nowrap")].map((e) => e.textContent);
+      expect(semQuebra.every((t) => t?.startsWith("R$"))).toBe(true);
+    });
+  });
+
   it("cenário 7: cada célula de preço é lida com o valor e a fonte, e a de coleta com a data completa", () => {
     render(<TabelaCombustiveis linhas={linhas} emFoco="gasolina_comum" />);
     const gasolina = linhaDe("Gasolina comum");

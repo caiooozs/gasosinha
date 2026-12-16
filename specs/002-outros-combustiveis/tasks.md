@@ -652,7 +652,7 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
     - Achado fora do escopo: o HTML estático de `/postos/[cnpj]` traz só o fallback "Carregando
       posto…"; o detalhe vem no payload RSC. O site publicado da 001 faz o mesmo, então não é
       regressão da fase, mas contraria o "nome e preço no HTML" da FR-013 da 001.
-- [ ] T045 [US1] Validar a US1.
+- [X] T045 [US1] Validar a US1.
   1. Rodar `npm run typecheck`, `npm run lint` e `npm test`.
   2. Rodar `npm run dev` com o banco da Fase 2 e seguir o quickstart, seção 5, "Detalhe": os
      cenários 1 a 7, inclusive o 7, de leitor de tela, com o NVDA ou o leitor do sistema.
@@ -672,6 +672,26 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
       gasolina comum ou no GNV, o foco cai na gasolina aditivada (cenário 3).
     - **Falta, com o usuário**: olhar a tela no navegador (inclusive 320 px, T042) e o cenário 7
       com o NVDA.
+  - **Ajuste (16/12/2026), pedido do usuário ao ver a tela**: três problemas, aplicados na hora,
+    com testes antes. Conferido no Chrome headless em 320 px, 360 px e no cartão de 336 px do
+    computador, com o cartão sem rolagem lateral (`scrollWidth` igual a `clientWidth`).
+    - **Cartão rolando para o lado**: em 360 px, a `TabelaCombustiveis` de quatro colunas ficava
+      com 377 px num espaço de 320 px. Agora cada combustível é um bloco de duas colunas, com nome
+      e preço em cima e coleta (data · ANP e idade) e variação embaixo. Os cabeçalhos ficam
+      `sr-only`, e os papéis ARIA (`table`, `rowgroup`, `row`, `columnheader`, `rowheader`, `cell`)
+      ficam explícitos, porque o CSS troca o `display` da tabela.
+    - **Abas sobrepostas**: o `TabsList` herdava do shadcn um `h-8` preso ao seletor
+      `group-data-horizontal/tabs:`, que o `h-auto` não vencia, e a segunda linha de chips cobria
+      a contagem e o gráfico. Agora, no celular, os chips ficam numa faixa só, que rola dentro dela
+      com as pontas esmaecidas e mantém o chip aberto à vista. No computador, os chips quebram
+      linha com a altura certa.
+    - **Gráfico "dinâmico"**: a troca de aba já trocava o gráfico, mas sem transição. Agora a
+      linha se desenha e os pontos surgem a cada aba aberta (`animate-grafico-*` no
+      `globals.css`), e o painel entra com fade. Nada anima com `prefers-reduced-motion`.
+    - Typecheck, lint, 545 testes e build verdes.
+  - **Fechamento (16/12/2026)**: o usuário viu a tela com os ajustes e aprovou ("perfeito"). O
+    cenário 7 com o NVDA não foi relatado e fica para o T077, que confere o leitor de tela nas
+    telas novas.
 
 **Checkpoint**: a US1 funciona sozinha. O mapa ainda é o da 001 (gasolina comum), e o detalhe
 mostra todos os combustíveis.
@@ -985,6 +1005,7 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
 - [ ] T077 Conferir a acessibilidade (quickstart, seção 9): teclado, leitor de tela, contraste AA
   dos chips, da tabela e da comparação, e o Lighthouse de acessibilidade em 100 na home e na
   página do posto. Registrar aqui.
+  - Inclui o cenário 7 da US1 (o detalhe com o NVDA), que ficou pendente no T045.
 - [ ] T078 🔒 Criar a migration B, `supabase/migrations/<timestamp do dia>_limpeza_rpc_001.sql`,
   com um timestamp maior que os anteriores.
   - `drop function public.postos_na_area(double precision, double precision, double precision,
