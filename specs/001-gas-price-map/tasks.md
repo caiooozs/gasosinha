@@ -1759,6 +1759,29 @@ Proposta, inspirada na pílula do computador (D6):
   - os estados da pílula (carregando, vazio e erro), o foco e os nomes acessíveis estão nos testes
     do `PilulaCelular`, do `FolhaLista` e do `PainelDetalhe`.
 
+### D10 — Mostrar que está buscando a localização (apontado e aplicado em 16/12/2026)
+
+**Hoje**: ao tocar em "Usar minha localização", o `BotaoLocalizacao` só ficava `disabled` e 30%
+mais apagado enquanto esperava a primeira posição. Com alta precisão, o GPS do celular leva alguns
+segundos, e a tela parecia travada. O `disabled` também tirava o foco de quem usa teclado ou leitor
+de tela.
+
+- [X] T139 Escrever os testes primeiro, em `components/mapa/BotaoLocalizacao.test.tsx`, nas duas
+  variantes:
+  - com `pedindo`, o ícone vira um indicador `motion-safe:animate-spin`, sem `opacity-70`;
+  - o balão visível e a região de status dizem "Buscando sua localização…";
+  - o botão continua focável (`aria-disabled`, e não `disabled`);
+  - ao chegar a posição, o indicador e o balão somem, e o ícone volta.
+- [X] T140 Implementar no `BotaoLocalizacao` com o `IconeCarregando` novo
+  (`components/marca/Icones.tsx`). O viewmodel não muda: um segundo toque durante a busca já não
+  fazia nada no `ativar()`.
+- [X] T141 Validar mobile first no Chrome headless, com a geolocalização trocada por uma que demora:
+  - **360 px**: o botão redondo gira, e o balão "Buscando sua localização…" aparece acima dele. O
+    foco fica no botão. Com a posição em Recife, o balão some, o mapa centraliza no ponto e o botão
+    fica em `aria-pressed="true"`;
+  - **1280 px**: a pílula mostra o indicador e o mesmo balão;
+  - typecheck, lint e 550 testes verdes.
+
 **Checkpoint**: `npm run typecheck`, `npm run lint` e `npm test` passam.
 
 ---

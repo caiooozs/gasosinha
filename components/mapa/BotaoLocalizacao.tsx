@@ -1,6 +1,9 @@
 import { cn } from "cn";
-import { IconeLocalizacao } from "@/components/marca/Icones";
+import { IconeCarregando, IconeLocalizacao } from "@/components/marca/Icones";
 import type { EstadoLocalizacao, ResultadoLocalizacao } from "@/features/localizacao/viewmodels/useAcompanharLocalizacao";
+
+/** Enquanto espera a primeira posição: com alta precisão, o GPS do celular leva alguns segundos. */
+const BUSCANDO = "Buscando sua localização…";
 
 const MENSAGENS: Record<ResultadoLocalizacao, string | null> = {
   centralizado: null,
@@ -22,28 +25,38 @@ export type BotaoLocalizacaoProps = {
  * modo seguir ficam no viewmodel. É um botão de alternar: `aria-pressed` diz se o mapa está
  * seguindo a pessoa. Com o modo seguir ligado, ele fica escuro (contraste e `aria-pressed`, não só
  * cor). Nunca recebe a coordenada (Princípio III).
+ *
+ * Enquanto busca a posição (`pedindo`), a tela mostra que está trabalhando: o ícone vira um
+ * indicador que gira (parado com `prefers-reduced-motion`), e o balão diz "Buscando sua
+ * localização…", anunciado pela região de status. O botão continua focável (`aria-disabled`, e não
+ * `disabled`, que tiraria o foco); um segundo toque nesse meio-tempo não faz nada no viewmodel.
  */
 export function BotaoLocalizacao({ estado, onUsar, variante = "pilula" }: BotaoLocalizacaoProps) {
   const { seguindo, pedindo, resultado } = estado;
-  const mensagem = resultado ? MENSAGENS[resultado] : null;
+  const mensagem = pedindo ? BUSCANDO : resultado ? MENSAGENS[resultado] : null;
+  const tamanhoIcone = variante === "redondo" ? "size-[22px]" : "size-5";
   return (
     <div className="relative">
       <button
         type="button"
         onClick={onUsar}
-        disabled={pedindo}
+        aria-disabled={pedindo || undefined}
         aria-busy={pedindo}
         aria-pressed={seguindo}
         aria-label={variante === "redondo" ? "Usar minha localização" : undefined}
         className={cn(
-          "flex cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-70",
+          "flex cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-wait",
           variante === "redondo"
             ? "size-12 rounded-full shadow-[0_0_0_1px_var(--pin-ring),0_6px_16px_#1C19171F]"
             : "h-11 gap-2 rounded-[12px] pr-4 pl-3 text-sm leading-4 font-semibold",
           seguindo ? "bg-ink text-bg" : variante === "redondo" ? "bg-float text-ink" : "glass text-ink",
         )}
       >
-        <IconeLocalizacao className={variante === "redondo" ? "size-[22px]" : "size-5"} />
+        {pedindo ? (
+          <IconeCarregando className={cn(tamanhoIcone, "motion-safe:animate-spin")} />
+        ) : (
+          <IconeLocalizacao className={tamanhoIcone} />
+        )}
         {variante === "pilula" && "Usar minha localização"}
       </button>
       {/* A região fica sempre no documento, para a mensagem ser anunciada quando aparecer. */}

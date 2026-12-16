@@ -63,6 +63,14 @@ export const IconeLocalizacao = (p: PropsIcone) => (
   </svg>
 );
 
+/** Indicador de trabalho em andamento: um trilho apagado e um arco, que gira com `animate-spin`. */
+export const IconeCarregando = (p: PropsIcone) => (
+  <svg {...base("carregando", "0 0 24 24", p, 2.25)}>
+    <circle cx="12" cy="12" r="8.5" opacity={0.25} />
+    <path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" />
+  </svg>
+);
+
 export const IconeLista = (p: PropsIcone) => (
   <svg {...base("lista", "0 0 16 16", p, 1.75)}>
     <path d="M5 4h8M5 8h8M5 12h8" />

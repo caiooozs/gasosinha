@@ -22,6 +22,39 @@ describe("BotaoLocalizacao (D7)", () => {
     expect(screen.getByRole("button", { name: "Usar minha localização" }).getAttribute("aria-busy")).toBe("true");
   });
 
+  describe("enquanto busca a localização, a tela mostra que está trabalhando", () => {
+    it.each(["redondo", "pilula"] as const)("%s: o ícone vira um indicador que gira, sem parecer desligado", (variante) => {
+      const { container } = render(<BotaoLocalizacao variante={variante} estado={{ ...PARADO, pedindo: true }} onUsar={() => {}} />);
+      const indicador = container.querySelector('[data-icone="carregando"]');
+      expect(indicador).not.toBeNull();
+      expect(indicador?.getAttribute("class")).toContain("motion-safe:animate-spin");
+      expect(container.querySelector('[data-icone="localizacao"]')).toBeNull();
+      expect(screen.getByRole("button", { name: "Usar minha localização" }).className).not.toContain("opacity-70");
+    });
+
+    it("o balão diz que está buscando, e a região de status anuncia (FR-003)", () => {
+      render(<BotaoLocalizacao variante="redondo" estado={{ ...PARADO, pedindo: true }} onUsar={() => {}} />);
+      const status = screen.getByRole("status");
+      expect(status.textContent).toBe("Buscando sua localização…");
+      expect(status.className).not.toContain("sr-only");
+    });
+
+    it("continua focável (aria-disabled, e não disabled): o foco de teclado e do leitor de tela não se perde", () => {
+      render(<BotaoLocalizacao estado={{ ...PARADO, pedindo: true }} onUsar={() => {}} />);
+      const botao = screen.getByRole("button", { name: "Usar minha localização" });
+      expect(botao.hasAttribute("disabled")).toBe(false);
+      expect(botao.getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("ao achar a posição, o indicador e o balão somem e o ícone volta", () => {
+      const { container, rerender } = render(<BotaoLocalizacao estado={{ ...PARADO, pedindo: true }} onUsar={() => {}} />);
+      rerender(<BotaoLocalizacao estado={{ seguindo: true, pedindo: false, resultado: "centralizado" }} onUsar={() => {}} />);
+      expect(container.querySelector('[data-icone="carregando"]')).toBeNull();
+      expect(container.querySelector('[data-icone="localizacao"]')).not.toBeNull();
+      expect(screen.getByRole("status").textContent).toBe("");
+    });
+  });
+
   it("mostra o aviso de localização negada, indisponível ou fora da área (FR-005)", () => {
     const { rerender } = render(<BotaoLocalizacao estado={{ ...PARADO, resultado: "negado" }} onUsar={() => {}} />);
     expect(screen.getByRole("status").textContent).toBe("Localização não permitida. O mapa continua na região padrão.");
