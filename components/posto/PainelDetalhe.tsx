@@ -7,6 +7,7 @@ import { Drawer } from "vaul";
 import { EstadoGasosinha } from "@/components/estados/EstadoGasosinha";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { usePrefereMenosMovimento } from "@/features/gasosinha/viewmodels/usePrefereMenosMovimento";
+import { useAbaHistorico } from "@/features/postos/viewmodels/useAbaHistorico";
 import { useMarcarDetalheAberto } from "@/features/postos/viewmodels/useDetalheAberto";
 import { useHistoricoPaginado } from "@/features/postos/viewmodels/useHistoricoPaginado";
 import { useDetalhePosto } from "@/features/postos/viewmodels/useDetalhePosto";
@@ -60,7 +61,10 @@ function BotaoFechar({ onFechar }: { onFechar: () => void }) {
 export function PainelDetalhe({ modo, cnpj, hoje }: PainelDetalheProps) {
   const vm = useDetalhePosto(cnpj, hoje);
   const parado = usePrefereMenosMovimento();
-  const historico = useHistoricoPaginado(cnpj, vm?.historico.length ?? 0);
+  // O histórico tem uma aba por combustível com coleta; a paginação recomeça a cada aba.
+  const abaHistorico = useAbaHistorico(cnpj, vm?.historicos.map((h) => h.combustivel) ?? [], vm?.emFoco?.combustivel ?? null);
+  const historicoAberto = vm?.historicos.find((h) => h.combustivel === abaHistorico.aba);
+  const historico = useHistoricoPaginado(`${cnpj}:${abaHistorico.aba}`, historicoAberto?.historico.length ?? 0);
   useMarcarDetalheAberto(modo === "modal");
   const router = useRouter();
   const computador = useComputador();
@@ -69,7 +73,7 @@ export function PainelDetalhe({ modo, cnpj, hoje }: PainelDetalheProps) {
   const [alturaFolha, setAlturaFolha] = useState<number | string>(ALTURAS_FOLHA[0]);
 
   const conteudo = vm ? (
-    <DetalhePosto vm={vm} parado={parado} idTitulo={idTitulo} historico={historico} />
+    <DetalhePosto vm={vm} parado={parado} idTitulo={idTitulo} historico={historico} abaHistorico={abaHistorico} />
   ) : (
     <EstadoGasosinha pose="pensando" titulo="Posto não encontrado" texto="Confira o link ou volte ao mapa para escolher outro posto." />
   );

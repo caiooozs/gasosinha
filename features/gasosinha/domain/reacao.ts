@@ -1,3 +1,4 @@
+import type { InfoCombustivel } from "@/features/combustiveis/domain/combustiveis";
 import type { PrecoDatado } from "@/features/postos/domain/tipos";
 import type { Variacao } from "@/features/postos/domain/variacao";
 import { formatarData, formatarPercentual, formatarPreco } from "@/lib/formato";
@@ -20,14 +21,16 @@ export function classificarReacao(atual?: PrecoDatado, anterior?: PrecoDatado): 
 }
 
 /**
- * O texto curto que acompanha a reação (FR-019): "Subiu R$ 0,10 (+1,5%) desde 13/10/2026". Ele diz
- * tudo sozinho, porque a pose é decorativa. Sem variação, nunca inventa uma comparação.
+ * O texto curto que acompanha a reação (FR-019), sobre o combustível em foco: "Etanol subiu R$ 0,10
+ * (+2,2%) desde 13/10/2026". O nome vem no começo, sem artigo, para não depender do gênero; no GNV,
+ * a diferença leva a unidade ("GNV subiu R$ 0,10/m³ …", R9). O texto diz tudo sozinho, porque a pose
+ * é decorativa. Sem variação, nunca inventa uma comparação.
  */
-export function textoReacao(reacao: Reacao, variacao: Variacao | null, temPreco: boolean): string {
+export function textoReacao(reacao: Reacao, variacao: Variacao | null, temPreco: boolean, combustivel: InfoCombustivel): string {
   if (!variacao || reacao === "neutro") return temPreco ? SEM_ANTERIOR : SEM_PRECO;
   const desde = formatarData(variacao.desde);
   if (reacao === "estavel") return `Mesmo preço da coleta de ${desde}`;
-  const verbo = reacao === "subiu" ? "Subiu" : "Caiu";
-  const diferenca = formatarPreco(Math.abs(variacao.diferencaMilesimos));
-  return `${verbo} ${diferenca} (${formatarPercentual(variacao.percentual)}) desde ${desde}`;
+  const verbo = reacao === "subiu" ? "subiu" : "caiu";
+  const diferenca = formatarPreco(Math.abs(variacao.diferencaMilesimos), combustivel.unidade);
+  return `${combustivel.nome} ${verbo} ${diferenca} (${formatarPercentual(variacao.percentual)}) desde ${desde}`;
 }

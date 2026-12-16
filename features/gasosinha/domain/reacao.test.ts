@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { infoCombustivel } from "@/features/combustiveis/domain/combustiveis";
 import { classificarReacao, textoReacao } from "./reacao";
 
 /** O Intl separa "R$" do valor com um espaço inseparável. */
@@ -30,41 +31,51 @@ describe("classificarReacao (FR-018)", () => {
   });
 });
 
-describe("textoReacao (FR-019)", () => {
-  it("subiu: diferença em R$, percentual com sinal e a data da coleta anterior", () => {
-    expect(textoReacao("subiu", { diferencaMilesimos: 100, percentual: 1.5, desde: "2026-10-13" }, true)).toBe(
-      `Subiu R$${NBSP}0,10 (+1,5%) desde 13/10/2026`,
+describe("textoReacao (FR-019; 002: o combustível em foco)", () => {
+  const ETANOL = infoCombustivel("etanol");
+  const GASOLINA = infoCombustivel("gasolina_comum");
+  const GNV = infoCombustivel("gnv");
+
+  it("subiu: o nome do combustível no começo, sem artigo, a diferença em R$, o percentual e a data da coleta anterior", () => {
+    expect(textoReacao("subiu", { diferencaMilesimos: 100, percentual: 2.2, desde: "2026-10-13" }, true, ETANOL)).toBe(
+      `Etanol subiu R$${NBSP}0,10 (+2,2%) desde 13/10/2026`,
     );
   });
 
   it("caiu: a diferença vem sem sinal no valor e com o sinal de menos no percentual", () => {
-    expect(textoReacao("caiu", { diferencaMilesimos: -200, percentual: -3, desde: "2026-10-13" }, true)).toBe(
-      `Caiu R$${NBSP}0,20 (−3,0%) desde 13/10/2026`,
+    expect(textoReacao("caiu", { diferencaMilesimos: -200, percentual: -3, desde: "2026-10-13" }, true, GASOLINA)).toBe(
+      `Gasolina comum caiu R$${NBSP}0,20 (−3,0%) desde 13/10/2026`,
+    );
+  });
+
+  it("o GNV leva a unidade na diferença (R9)", () => {
+    expect(textoReacao("subiu", { diferencaMilesimos: 100, percentual: 2.1, desde: "2026-10-13" }, true, GNV)).toBe(
+      `GNV subiu R$${NBSP}0,10/m³ (+2,1%) desde 13/10/2026`,
     );
   });
 
   it("diferença com 3 casas aparece com 3 casas, como o preço", () => {
-    expect(textoReacao("subiu", { diferencaMilesimos: 15, percentual: 0.2, desde: "2026-10-13" }, true)).toBe(
-      `Subiu R$${NBSP}0,015 (+0,2%) desde 13/10/2026`,
+    expect(textoReacao("subiu", { diferencaMilesimos: 15, percentual: 0.2, desde: "2026-10-13" }, true, GASOLINA)).toBe(
+      `Gasolina comum subiu R$${NBSP}0,015 (+0,2%) desde 13/10/2026`,
     );
   });
 
   it("estável: mesmo preço, com a data da coleta anterior", () => {
-    expect(textoReacao("estavel", { diferencaMilesimos: 0, percentual: 0, desde: "2026-10-13" }, true)).toBe(
+    expect(textoReacao("estavel", { diferencaMilesimos: 0, percentual: 0, desde: "2026-10-13" }, true, ETANOL)).toBe(
       "Mesmo preço da coleta de 13/10/2026",
     );
   });
 
   it("neutro com preço: explica que não há com o que comparar", () => {
-    expect(textoReacao("neutro", null, true)).toBe("Ainda não há coleta anterior para comparar");
+    expect(textoReacao("neutro", null, true, ETANOL)).toBe("Ainda não há coleta anterior para comparar");
   });
 
   it("neutro sem preço", () => {
-    expect(textoReacao("neutro", null, false)).toBe("Sem preço coletado");
+    expect(textoReacao("neutro", null, false, GNV)).toBe("Sem preço coletado");
   });
 
   it("sem variação, qualquer reação cai no texto neutro, sem inventar uma comparação", () => {
-    expect(textoReacao("subiu", null, true)).toBe("Ainda não há coleta anterior para comparar");
-    expect(textoReacao("estavel", null, false)).toBe("Sem preço coletado");
+    expect(textoReacao("subiu", null, true, ETANOL)).toBe("Ainda não há coleta anterior para comparar");
+    expect(textoReacao("estavel", null, false, ETANOL)).toBe("Sem preço coletado");
   });
 });

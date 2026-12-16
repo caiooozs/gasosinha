@@ -6,7 +6,7 @@ export type PrecoDatado = {
   precoMilesimos: number;
 };
 
-/** Uma coleta de gasolina comum, com a fonte (Princípio I). */
+/** Uma coleta de um combustível, com a fonte (Princípio I). */
 export type Coleta = PrecoDatado & {
   fonte: string;
 };

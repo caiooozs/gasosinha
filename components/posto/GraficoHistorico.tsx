@@ -4,13 +4,16 @@ import type { GraficoHistoricoVM } from "@/features/postos/domain/detalhe";
 // baixo, das datas das pontas.
 const LARGURA = 300;
 const ALTURA = 100;
-const ESQUERDA = 30;
+const ESQUERDA_MINIMA = 30;
 const DIREITA = 8;
 const TOPO = 6;
 const PLOTAGEM = 74;
 const LINHA_DATAS = 96;
+// Largura aproximada de um caractere dos rótulos (10 px, tabular), para a coluna caber o mais longo:
+// "6,50" cabe na largura mínima, e "4,90/m³", do GNV, alarga a coluna (R9 da 002).
+const LARGURA_CARACTERE = 5.6;
+const FOLGA_ROTULO = 7;
 
-const px = (x: number) => ESQUERDA + x * (LARGURA - ESQUERDA - DIREITA);
 const py = (y: number) => TOPO + (1 - y) * PLOTAGEM;
 
 /**
@@ -20,6 +23,9 @@ const py = (y: number) => TOPO + (1 - y) * PLOTAGEM;
  * (Princípio I). Leitores de tela recebem os valores em `descricao`; a lista completa vem abaixo.
  */
 export function GraficoHistorico({ grafico }: { grafico: GraficoHistoricoVM }) {
+  const maiorRotulo = Math.max(0, ...grafico.rotulosY.map((r) => r.texto.length));
+  const esquerda = Math.max(ESQUERDA_MINIMA, Math.ceil(maiorRotulo * LARGURA_CARACTERE) + FOLGA_ROTULO);
+  const px = (x: number) => esquerda + x * (LARGURA - esquerda - DIREITA);
   const pontos = grafico.pontos.map((p) => ({ x: px(p.x), y: py(p.y) }));
   const caminho = pontos.map((p, i) => (i === 0 ? `M${p.x} ${p.y}` : `H${p.x}V${p.y}`)).join("");
   const atual = pontos[pontos.length - 1];
@@ -29,13 +35,13 @@ export function GraficoHistorico({ grafico }: { grafico: GraficoHistoricoVM }) {
     <svg viewBox={`0 0 ${LARGURA} ${ALTURA}`} role="img" aria-label={grafico.descricao} className="h-auto w-full">
       {grafico.rotulosY.map((rotulo) => (
         <g key={rotulo.texto}>
-          <path d={`M${ESQUERDA} ${py(rotulo.y)}H${LARGURA}`} className="stroke-[var(--chart-grid)]" />
+          <path d={`M${esquerda} ${py(rotulo.y)}H${LARGURA}`} className="stroke-[var(--chart-grid)]" />
           <text x={0} y={py(rotulo.y) + 3.5} className="fill-[var(--chart-axis)] text-[10px] font-medium tabular-nums">
             {rotulo.texto}
           </text>
         </g>
       ))}
-      <path d={`M${ESQUERDA} ${yReferencia}H${LARGURA}`} className="stroke-[var(--chart-ref)]" strokeDasharray="3 3" />
+      <path d={`M${esquerda} ${yReferencia}H${LARGURA}`} className="stroke-[var(--chart-ref)]" strokeDasharray="3 3" />
       <path d={caminho} fill="none" className="stroke-ink" strokeWidth={1.75} strokeLinejoin="round" />
       {pontos.slice(0, -1).map((p) => (
         <circle key={p.x} cx={p.x} cy={p.y} r={2.5} className="fill-bg stroke-ink" strokeWidth={1.75} />

@@ -18,10 +18,11 @@ export type HistoricoPaginadoVM = {
 
 /**
  * A paginação de "Todas as coletas" no detalhe (D2): as 6 mais recentes e mais 10 a cada clique.
- * Todas continuam acessíveis (FR-014). Outro posto começa de novo pelas 6 primeiras.
+ * Todas continuam acessíveis (FR-014). A `chave` é `${cnpj}:${combustivel}` da aba aberta: outro
+ * posto ou outra aba começa de novo pelas 6 primeiras.
  */
-export function useHistoricoPaginado(cnpj: string, total: number): HistoricoPaginadoVM {
-  const { quantidade, mostrarMais } = usePaginacao(cnpj, COLETAS_INICIAIS, COLETAS_POR_CLIQUE);
+export function useHistoricoPaginado(chave: string, total: number): HistoricoPaginadoVM {
+  const { quantidade, mostrarMais } = usePaginacao(chave, COLETAS_INICIAIS, COLETAS_POR_CLIQUE);
   const visiveis = Math.min(quantidade, total);
   const restantes = total - visiveis;
   return {

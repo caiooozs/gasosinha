@@ -484,7 +484,7 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
 
 ### Tests for User Story 1 (escrever primeiro; devem falhar) ⚠️
 
-- [ ] T030 [P] [US1] Atualizar `features/postos/services/detalhe-rpc.test.ts` para o JSON novo
+- [X] T030 [P] [US1] Atualizar `features/postos/services/detalhe-rpc.test.ts` para o JSON novo
   ([contracts/supabase-rpc.md](./contracts/supabase-rpc.md)).
   - **Com `combustiveis` e `historicos`**: vira `DetalhePostoDados` com `combustiveisCadastro` e
     `historicos` por combustível, em milésimos e da coleta mais recente para a mais antiga.
@@ -493,7 +493,7 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
   - **Coleta com preço inválido**: lança erro.
   - **`historicos` ausente**: vira `{}`.
   - **JSON `null`**: devolve `null`.
-- [ ] T031 [P] [US1] Atualizar `features/postos/domain/detalhe.test.ts` para
+- [X] T031 [P] [US1] Atualizar `features/postos/domain/detalhe.test.ts` para
   `montarDetalheVM(dados, hoje, escolhido: Combustivel)`.
   - **Tabela, cenário 1 da spec**: o cadastro tem `gasolina_comum`, `etanol` e `diesel_s10`, e há
     coletas de gasolina comum (R$ 6,59 em 20/10/2026) e de etanol (R$ 4,59 em 20/10/2026). As
@@ -523,7 +523,7 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
     - com coletas de gasolina comum e de etanol → "Gasolina comum R$ 6,59 (20/10/2026) · Etanol R$
       4,59 (20/10/2026) · ANP";
     - sem coleta → "Sem preço coletado".
-- [ ] T032 [P] [US1] Atualizar `features/gasosinha/domain/reacao.test.ts` para
+- [X] T032 [P] [US1] Atualizar `features/gasosinha/domain/reacao.test.ts` para
   `textoReacao(reacao, variacao, temPreco, combustivel: InfoCombustivel)`.
   - "Etanol subiu R$ 0,10 (+2,2%) desde 13/10/2026".
   - "Gasolina comum caiu R$ 0,20 (−3,0%) desde …".
@@ -531,7 +531,7 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
   - A coleta estável dá "Mesmo preço da coleta de …".
   - Sem coleta anterior e sem preço, os textos da 001 não mudam.
   - Ajuste os testes existentes que esperam o texto antigo.
-- [ ] T033 [P] [US1] Escrever `components/posto/TabelaCombustiveis.test.tsx`.
+- [X] T033 [P] [US1] Escrever `components/posto/TabelaCombustiveis.test.tsx`.
   - **Estrutura**: é uma `table` com a legenda "Preços por combustível" e os cabeçalhos
     Combustível, Preço, Coleta e Variação.
   - **Linhas**: uma por item, na ordem recebida; "sem preço" aparece como texto.
@@ -542,13 +542,13 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
     ("R$ 4,99 por metro cúbico") em `sr-only`. Com a variação, vale o mesmo, com o
     `variacao.acessivel`. Conferir com `getByRole('cell', { name: /por metro cúbico/ })`.
   - **Restrição**: o componente não formata nada; só usa os textos do VM.
-- [ ] T034 [P] [US1] Atualizar `components/posto/DetalhePosto.test.tsx`.
+- [X] T034 [P] [US1] Atualizar `components/posto/DetalhePosto.test.tsx`.
   - O destaque mostra o nome do combustível em foco.
   - A `TabelaCombustiveis` é renderizada.
   - O histórico tem abas, uma por combustível com coleta (`Tabs`), e trocar de aba troca a lista.
   - Com `semCombustivel`, mostra o texto, sem preço em destaque.
   - O texto de "sem preço" cita o combustível em foco.
-- [ ] T035 [P] [US1] Escrever `features/postos/viewmodels/useAbaHistorico.test.tsx` para
+- [X] T035 [P] [US1] Escrever `features/postos/viewmodels/useAbaHistorico.test.tsx` para
   `useAbaHistorico(cnpj, opcoes: Combustivel[], emFoco: Combustivel)`.
   - **Aba inicial**: a do `emFoco`, se ele está em `opcoes`; senão, a primeira das `opcoes`. Sem
     opções, `null`.
@@ -559,7 +559,7 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
 
 ### Implementation for User Story 1
 
-- [ ] T036 🔒 [US1] Criar `supabase/migrations/20261215120100_rpc_detalhe_combustiveis.sql`
+- [X] T036 🔒 [US1] Criar `supabase/migrations/20261215120100_rpc_detalhe_combustiveis.sql`
   (migration A2).
   - **`create or replace function public.detalhe_posto(p_cnpj text)`**: mesmo retorno `json`,
     `stable`, `security invoker` e `search_path`. O JSON acrescenta:
@@ -569,14 +569,26 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
   - **`'coletas'`** (só gasolina comum) fica **igual**, até a migration B.
   - **Grants**: refazer `comment on function` e manter o `grant execute` para `anon` e
     `authenticated`.
-- [ ] T037 🙋 [US1] Aplicar a migration A2 (T036), conforme o quickstart, seção 2.2.
+- [X] T037 🙋 [US1] Aplicar a migration A2 (T036), conforme o quickstart, seção 2.2.
   1. `npx supabase db push --remote --dry-run` e depois `--remote`.
   2. Regenerar `lib/supabase/tipos.ts`, como no T026.
   3. No SQL Editor, conferir num posto com várias coletas que
      `select detalhe_posto('<cnpj>')::jsonb -> 'historicos'` tem uma chave por combustível
      coletado.
   4. Conferir que o site publicado continua abrindo o detalhe.
-- [ ] T038 [US1] Implementar o T030.
+  - **Registro (16/12/2026)**: o usuário aplicou a A2 à mão, no SQL Editor, em vez do `db push`.
+    - Por isso a `20261215120100` **não consta** no histórico remoto (`supabase migration list`
+      a mostra só local). Falta um `npx supabase migration repair --status applied
+      20261215120100 --remote`, senão o próximo `db push` a roda de novo (é um `create or
+      replace`, então só repete o mesmo efeito).
+    - Conferências com `supabase db query --remote --read-only`: no posto com mais combustíveis
+      coletados, `historicos` tem as seis chaves (inclusive `diesel_s500`, fora do cadastro dele),
+      `combustiveis` vem do cadastro e `? 'coletas'` continua `true`. A função segue `stable`,
+      `security invoker`, `search_path=public, extensions`, com o comentário novo e `execute` para
+      `anon` e `authenticated`.
+    - Tipos regenerados com o CLI 3.6.0: nenhuma diferença (o retorno continua `json`).
+    - Site publicado: o detalhe abre com status 200 e a descrição da 001.
+- [X] T038 [US1] Implementar o T030.
   - **Tipos**: `DetalhePostoDados` em `features/postos/domain/detalhe.ts` troca `coletas` por
     `combustiveisCadastro: Combustivel[]` e `historicos: Partial<Record<Combustivel, Coleta[]>>`,
     conforme o data-model.
@@ -584,10 +596,10 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
     chave antiga `coletas`.
   - **Comentário de `Coleta`** em `features/postos/domain/tipos.ts`: "uma coleta de um
     combustível".
-- [ ] T039 [US1] Implementar o T032 em `features/gasosinha/domain/reacao.ts`.
+- [X] T039 [US1] Implementar o T032 em `features/gasosinha/domain/reacao.ts`.
   - O nome do combustível vai no começo da frase, sem artigo.
   - A diferença usa `formatarPreco(…, unidade)`.
-- [ ] T040 [US1] Implementar o T031 em `features/postos/domain/detalhe.ts`.
+- [X] T040 [US1] Implementar o T031 em `features/postos/domain/detalhe.ts`.
   - **`montarDetalheVM(dados, hoje, escolhido)`**:
     - usa uma função interna `vendeNoDetalhe(dados, c)`, que é o cadastro **ou** um histórico não
       vazio (R3);
@@ -598,21 +610,21 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
   - **Metadados**: `montarMetadadosPosto` segue o R6.
   - **Cópia proibida**: nenhum preço é copiado de outro combustível (FR-006).
   - **Depende de**: T038 e T039.
-- [ ] T041 [US1] Atualizar os viewmodels do detalhe.
+- [X] T041 [US1] Atualizar os viewmodels do detalhe.
   - **`features/postos/viewmodels/useDetalhePosto.ts`**: lê `useCombustivel().combustivel` e
     passa como `escolhido` ao `montarDetalheVM`. A chave e a consulta não mudam.
   - **`features/postos/viewmodels/useAbaHistorico.ts`**: criar para o T035.
   - **`features/postos/viewmodels/useHistoricoPaginado.ts`**: recebe a chave
     `${cnpj}:${combustivel}`.
   - **Depende de**: T020 e T040.
-- [ ] T042 [P] [US1] Criar `components/posto/TabelaCombustiveis.tsx` para o T033.
+- [X] T042 [P] [US1] Criar `components/posto/TabelaCombustiveis.tsx` para o T033.
   - Mobile-first: em 320 px, as colunas Coleta e Variação quebram em duas linhas dentro da
     célula, sem rolagem horizontal da página.
   - No GNV, o texto visível fica `aria-hidden`, e o `sr-only` traz o `precoAcessivel` e o
     `variacao.acessivel` (R9).
   - Contraste AA.
   - Só renderiza.
-- [ ] T043 [US1] Atualizar `components/posto/DetalhePosto.tsx` e
+- [X] T043 [US1] Atualizar `components/posto/DetalhePosto.tsx` e
   `components/posto/PainelDetalhe.tsx` para o T034.
   - **Destaque**: mostra o nome do combustível em foco.
   - **Ordem**: depois vêm a `TabelaCombustiveis` e o histórico em `Tabs`
@@ -623,19 +635,43 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
   - **Texto de "sem preço"**: deixa de citar a gasolina comum fixa e passa a citar o combustível
     em foco ("A ANP ainda não coletou o preço de etanol neste posto.", com o `nomeEmFrase`).
   - **Depende de**: T041 e T042.
-- [ ] T044 [US1] Atualizar `app/postos/[cnpj]/page.tsx`.
-  - Leia antes `node_modules/next/dist/docs/01-app/01-getting-started/14-metadata-and-og-images.md`.
+- [X] T044 [US1] Atualizar `app/postos/[cnpj]/page.tsx`.
+  - Leia antes `node_modules/next/dist/docs/app/getting-started/metadata-and-og-images.md` (no
+    Next 16.5 a pasta das docs perdeu os prefixos numéricos).
   - O `generateMetadata` usa o `montarMetadadosPosto` novo, chamado em
     `features/postos/viewmodels/detalhe-posto.server.ts`. Esse arquivo também lê o detalhe pelo
     serviço do T038, sem a chave `coletas`.
   - No servidor, o detalhe é renderizado com o foco `gasolina_comum`, pelo snapshot do servidor
     do `useCombustivel`. Confira no `npm run build` que não há erro de hidratação nem de
     pré-render (as Cache Components não leem `localStorage` no servidor).
+  - **Registro (16/12/2026)**: nada a mudar na página nem no `detalhe-posto.server.ts`: os dois já
+    passavam pelo `lerDetalheRpc` e pelo `montarMetadadosPosto` novos desde o T038/T040. O
+    `npm run build` passou: 412 páginas, sem erro de pré-render nem de hidratação. A descrição do
+    posto com os seis combustíveis sai "Gasolina comum R$ 6,69 (03/09/2026) · … · GNV R$ 4,79/m³
+    (03/09/2026) · ANP".
+    - Achado fora do escopo: o HTML estático de `/postos/[cnpj]` traz só o fallback "Carregando
+      posto…"; o detalhe vem no payload RSC. O site publicado da 001 faz o mesmo, então não é
+      regressão da fase, mas contraria o "nome e preço no HTML" da FR-013 da 001.
 - [ ] T045 [US1] Validar a US1.
   1. Rodar `npm run typecheck`, `npm run lint` e `npm test`.
   2. Rodar `npm run dev` com o banco da Fase 2 e seguir o quickstart, seção 5, "Detalhe": os
      cenários 1 a 7, inclusive o 7, de leitor de tela, com o NVDA ou o leitor do sistema.
   3. Rodar `npm run build`.
+  - **Registro (16/12/2026)**: passos 1 e 3 feitos (typecheck, lint, 537 testes e build verdes).
+    O passo 2 foi feito em parte, sem navegador (a extensão do Chrome estava desconectada): um
+    script rodou RPC de produção → `lerDetalheRpc` → `montarDetalheVM` → `DetalhePosto`
+    renderizado, em três postos, e o dev serviu as três páginas com 200 e sem erro.
+    - `34058185000107` (seis coletados): seis linhas na ordem fixa; o diesel S500 aparece só pela
+      coleta (cenário 1); variações por combustível (2); GNV "R$ 4,79/m³", "R$ 4,79 por metro
+      cúbico" e "+R$ 0,10/m³ (+2,1%) desde 01/07/2026" (4); coletas de 03/09 com "coleta antiga"
+      (6); a aba Diesel S10 lista só as 30 coletas de diesel S10, da mais recente para a mais
+      antiga (5); foco em etanol e GNV muda o destaque e o Gasosinha.
+    - `09798307000316` (vende etanol sem coleta): etanol "sem preço"; com foco no etanol, "A ANP
+      ainda não coletou o preço de etanol neste posto."
+    - `21565763000150` (só aditivada, sem coleta): uma linha "sem preço", sem abas; com foco na
+      gasolina comum ou no GNV, o foco cai na gasolina aditivada (cenário 3).
+    - **Falta, com o usuário**: olhar a tela no navegador (inclusive 320 px, T042) e o cenário 7
+      com o NVDA.
 
 **Checkpoint**: a US1 funciona sozinha. O mapa ainda é o da 001 (gasolina comum), e o detalhe
 mostra todos os combustíveis.
