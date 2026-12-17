@@ -1,73 +1,111 @@
 import { describe, expect, it } from "vitest";
-import { linhaParaPosto, type LinhaPostosNaArea } from "./linha-postos";
+import { linhaParaPostoComCombustiveis, type LinhaPostosComCombustiveis } from "./linha-postos";
 
 const FONTE = "ANP – Levantamento de Preços de Combustíveis";
 
-const linha: LinhaPostosNaArea = {
+const linha: LinhaPostosComCombustiveis = {
   cnpj: "11694577000167",
   nome: "IGUEP INCORPORADORA GUEDES PEREIRA LTDA",
   bandeira: "VIBRA",
   municipio: "RECIFE",
   lat: -8.06246,
   lng: -34.91138,
-  preco_atual: 6.59,
-  data_atual: "2026-10-20",
-  preco_anterior: 6.49,
-  data_anterior: "2026-10-13",
-  fonte: FONTE,
+  combustiveis: ["gasolina_comum", "etanol", "diesel_s10"],
+  coletas: {
+    etanol: { preco_atual: 4.59, data_atual: "2026-10-20", fonte: FONTE, preco_anterior: 4.49, data_anterior: "2026-10-13" },
+    gnv: { preco_atual: 4.89, data_atual: "2026-10-21", fonte: FONTE, preco_anterior: null, data_anterior: null },
+  },
 };
 
-describe("linhaParaPosto", () => {
-  it("converte a linha do RPC, com o preço em milésimos inteiros", () => {
-    expect(linhaParaPosto(linha)).toEqual({
+describe("linhaParaPostoComCombustiveis (contracts/supabase-rpc.md)", () => {
+  it("converte a linha completa, com os preços em milésimos inteiros", () => {
+    expect(linhaParaPostoComCombustiveis(linha)).toEqual({
       cnpj: "11694577000167",
       nome: "IGUEP INCORPORADORA GUEDES PEREIRA LTDA",
       bandeira: "VIBRA",
       municipio: "RECIFE",
       lat: -8.06246,
       lng: -34.91138,
-      coletaAtual: { data: "2026-10-20", precoMilesimos: 6590, fonte: FONTE },
-      coletaAnterior: { data: "2026-10-13", precoMilesimos: 6490 },
+      combustiveisCadastro: ["gasolina_comum", "etanol", "diesel_s10"],
+      coletas: {
+        etanol: {
+          atual: { data: "2026-10-20", precoMilesimos: 4590, fonte: FONTE },
+          anterior: { data: "2026-10-13", precoMilesimos: 4490 },
+        },
+        gnv: { atual: { data: "2026-10-21", precoMilesimos: 4890, fonte: FONTE } },
+      },
     });
   });
 
-  it("arredonda o artefato de ponto flutuante (6.599 * 1000 = 6598.999…)", () => {
-    expect(linhaParaPosto({ ...linha, preco_atual: 6.599 })?.coletaAtual?.precoMilesimos).toBe(6599);
+  it("preco_anterior nulo vira só a coleta atual", () => {
+    const posto = linhaParaPostoComCombustiveis(linha);
+    expect(posto?.coletas.gnv).toEqual({ atual: { data: "2026-10-21", precoMilesimos: 4890, fonte: FONTE } });
   });
 
-  it("aceita o numeric como texto", () => {
-    expect(linhaParaPosto({ ...linha, preco_atual: "7.190" })?.coletaAtual?.precoMilesimos).toBe(7190);
-  });
-
-  it("coleta nula vira undefined (posto sem preço)", () => {
-    const semColeta = linhaParaPosto({
+  it("arredonda o artefato de ponto flutuante e aceita o numeric como texto", () => {
+    const posto = linhaParaPostoComCombustiveis({
       ...linha,
-      preco_atual: null,
-      data_atual: null,
-      preco_anterior: null,
-      data_anterior: null,
-      fonte: null,
+      coletas: { etanol: { ...linha.coletas!.etanol!, preco_atual: 4.599, preco_anterior: "4.490" } },
     });
-    expect(semColeta?.coletaAtual).toBeUndefined();
-    expect(semColeta?.coletaAnterior).toBeUndefined();
+    expect(posto?.coletas.etanol?.atual.precoMilesimos).toBe(4599);
+    expect(posto?.coletas.etanol?.anterior?.precoMilesimos).toBe(4490);
   });
 
-  it("só uma coleta → sem coleta anterior", () => {
-    const umaColeta = linhaParaPosto({ ...linha, preco_anterior: null, data_anterior: null });
-    expect(umaColeta?.coletaAtual).toBeDefined();
-    expect(umaColeta?.coletaAnterior).toBeUndefined();
+  describe("entradas descartadas: o combustível fica sem coleta", () => {
+    it("sem fonte (Princípio I)", () => {
+      const posto = linhaParaPostoComCombustiveis({ ...linha, coletas: { etanol: { ...linha.coletas!.etanol!, fonte: null } } });
+      expect(posto?.coletas).toEqual({});
+    });
+
+    it("com preço inválido", () => {
+      for (const preco_atual of [null, 0, -1, "abc"]) {
+        const posto = linhaParaPostoComCombustiveis({ ...linha, coletas: { etanol: { ...linha.coletas!.etanol!, preco_atual } } });
+        expect(posto?.coletas).toEqual({});
+      }
+    });
+
+    it("sem data", () => {
+      const posto = linhaParaPostoComCombustiveis({ ...linha, coletas: { etanol: { ...linha.coletas!.etanol!, data_atual: null } } });
+      expect(posto?.coletas).toEqual({});
+    });
+
+    it("com uma chave fora dos seis", () => {
+      const posto = linhaParaPostoComCombustiveis({
+        ...linha,
+        coletas: { glp: { preco_atual: 9.9, data_atual: "2026-10-20", fonte: FONTE, preco_anterior: null, data_anterior: null } },
+      });
+      expect(posto?.coletas).toEqual({});
+    });
+
+    it("a coleta anterior inválida some, e a atual fica", () => {
+      const posto = linhaParaPostoComCombustiveis({
+        ...linha,
+        coletas: { etanol: { ...linha.coletas!.etanol!, preco_anterior: 0 } },
+      });
+      expect(posto?.coletas.etanol).toEqual({ atual: { data: "2026-10-20", precoMilesimos: 4590, fonte: FONTE } });
+    });
   });
 
-  it("preço sem fonte não é exibido (Princípio I)", () => {
-    expect(linhaParaPosto({ ...linha, fonte: null })?.coletaAtual).toBeUndefined();
+  it("coletas nulo ou {} vira {}", () => {
+    expect(linhaParaPostoComCombustiveis({ ...linha, coletas: null })?.coletas).toEqual({});
+    expect(linhaParaPostoComCombustiveis({ ...linha, coletas: {} })?.coletas).toEqual({});
   });
 
-  it("linha sem coordenada ou sem identificação é descartada", () => {
-    expect(linhaParaPosto({ ...linha, lat: null })).toBeNull();
-    expect(linhaParaPosto({ ...linha, cnpj: null })).toBeNull();
+  it("o cadastro descarta nomes fora dos seis e aceita a lista nula", () => {
+    expect(linhaParaPostoComCombustiveis({ ...linha, combustiveis: ["etanol", "glp"] })?.combustiveisCadastro).toEqual(["etanol"]);
+    expect(linhaParaPostoComCombustiveis({ ...linha, combustiveis: null })?.combustiveisCadastro).toEqual([]);
   });
 
-  it("bandeira nula continua nula (a tela decide o texto)", () => {
-    expect(linhaParaPosto({ ...linha, bandeira: null })?.bandeira).toBeNull();
+  it("linha sem CNPJ, nome ou coordenada é descartada, como na 001", () => {
+    expect(linhaParaPostoComCombustiveis({ ...linha, cnpj: null })).toBeNull();
+    expect(linhaParaPostoComCombustiveis({ ...linha, nome: null })).toBeNull();
+    expect(linhaParaPostoComCombustiveis({ ...linha, lat: null })).toBeNull();
+    expect(linhaParaPostoComCombustiveis({ ...linha, lng: Number.NaN })).toBeNull();
+  });
+
+  it("bandeira nula continua nula, e município nulo vira texto vazio", () => {
+    const posto = linhaParaPostoComCombustiveis({ ...linha, bandeira: null, municipio: null });
+    expect(posto?.bandeira).toBeNull();
+    expect(posto?.municipio).toBe("");
   });
 });

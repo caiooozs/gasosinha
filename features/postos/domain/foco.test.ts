@@ -7,6 +7,7 @@ const posto = (cnpj: string, lng: number, lat: number): PostoNoMapa => ({
   cnpj,
   nome: `POSTO ${cnpj}`,
   bandeira: null,
+  combustivel: "gasolina_comum",
   municipio: "RECIFE",
   lat,
   lng,

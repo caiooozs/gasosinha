@@ -275,6 +275,19 @@ export type Database = {
         Returns: string[]
       }
       detalhe_posto: { Args: { p_cnpj: string }; Returns: Json }
+      postos_com_combustiveis_na_area: {
+        Args: { leste: number; norte: number; oeste: number; sul: number }
+        Returns: {
+          bandeira: string
+          cnpj: string
+          coletas: Json
+          combustiveis: string[]
+          lat: number
+          lng: number
+          municipio: string
+          nome: string
+        }[]
+      }
       postos_na_area: {
         Args: { leste: number; norte: number; oeste: number; sul: number }
         Returns: {

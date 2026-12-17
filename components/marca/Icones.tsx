@@ -71,6 +71,20 @@ export const IconeCarregando = (p: PropsIcone) => (
   </svg>
 );
 
+/** O escolhido num grupo de opções: a marca, além da cor (Princípio VII). */
+export const IconeMarcado = (p: PropsIcone) => (
+  <svg {...base("marcado", "0 0 16 16", p, 2)}>
+    <path d="M3.5 8.5l3 3 6-7" />
+  </svg>
+);
+
+/** Abre uma folha que sobe de baixo, como a escolha do combustível no celular. */
+export const IconeExpandir = (p: PropsIcone) => (
+  <svg {...base("expandir", "0 0 16 16", p, 2)}>
+    <path d="M4 10l4-4 4 4" />
+  </svg>
+);
+
 export const IconeLista = (p: PropsIcone) => (
   <svg {...base("lista", "0 0 16 16", p, 1.75)}>
     <path d="M5 4h8M5 8h8M5 12h8" />

@@ -11,6 +11,12 @@ import { ReguaPrecos } from "./ReguaPrecos";
 export type ListaPostosProps = {
   /** "8 postos nesta área". */
   titulo: string;
+  /** "Área visível do mapa · Etanol". */
+  subtitulo: string;
+  /** "Nenhum posto nesta área" ou "Nenhum posto desta área vende GNV" (R8). */
+  textoVazia: string;
+  /** A escolha do combustível, no cabeçalho do cartão do computador (US2). */
+  seletor?: ReactNode;
   grupos: GrupoListaVM[];
   vazia: boolean;
   sentido: SentidoPreco;
@@ -38,6 +44,9 @@ export type ListaPostosProps = {
 export function ListaPostos(props: ListaPostosProps) {
   const {
     titulo,
+    subtitulo,
+    textoVazia,
+    seletor,
     grupos,
     vazia,
     sentido,
@@ -75,10 +84,11 @@ export function ListaPostos(props: ListaPostosProps) {
             >
               {semNumeroAinda ? "Postos nesta área" : titulo}
             </h2>
-            <p className="text-sm text-ink-2 md:text-xs">Área visível do mapa · gasolina comum</p>
+            <p className="text-sm text-ink-2 md:text-xs">{subtitulo}</p>
           </div>
           <PoseGasosinha pose="preco" className="h-16 w-[92px] md:h-11 md:w-16" />
         </div>
+        {seletor}
         {regua && <ReguaPrecos regua={regua} />}
         <OrdemPreco sentido={sentido} onDefinirSentido={onDefinirSentido} />
       </div>
@@ -124,7 +134,7 @@ export function ListaPostos(props: ListaPostosProps) {
       {estado === "pronto" && vazia && (
         <EstadoGasosinha
           pose="mapa"
-          titulo="Nenhum posto nesta área"
+          titulo={textoVazia}
           texto="Afaste o mapa ou busque outra cidade da região."
           acao={
             <button type="button" onClick={onVerRegiaoInteira} className={BOTAO_CONTORNO}>

@@ -49,6 +49,7 @@ describe("filtrarNaAreaVisivel", () => {
     cnpj,
     nome: cnpj,
     bandeira: null,
+    combustivel: "gasolina_comum",
     municipio: "RECIFE",
     lat,
     lng,

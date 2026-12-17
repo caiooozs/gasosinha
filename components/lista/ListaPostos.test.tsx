@@ -14,6 +14,7 @@ const recente: ItemListaVM = {
   bandeira: "VIBRA",
   semPreco: false,
   preco: `R$${NBSP}6,59`,
+  precoAcessivel: `R$${NBSP}6,59`,
   data: "20/10/2026",
   idade: "há 7 dias",
   antiga: false,
@@ -30,6 +31,7 @@ const antiga: ItemListaVM = {
   bandeira: "bandeira não informada",
   semPreco: false,
   preco: `R$${NBSP}6,29`,
+  precoAcessivel: `R$${NBSP}6,29`,
   data: "22/09/2026",
   idade: "há 5 semanas",
   antiga: true,
@@ -68,6 +70,8 @@ function props(extra: Partial<ListaPostosProps> = {}): ListaPostosProps {
     estado: "pronto",
     onTentarDeNovo: () => {},
     onVerRegiaoInteira: () => {},
+    subtitulo: "Área visível do mapa · Gasolina comum",
+    textoVazia: "Nenhum posto nesta área",
     ...extra,
   };
 }
@@ -192,6 +196,43 @@ describe("ListaPostos", () => {
     expect(screen.getByText("Nenhum posto nesta área")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Ver a região inteira" }));
     expect(onVerRegiaoInteira).toHaveBeenCalledTimes(1);
+  });
+
+  describe("o combustível escolhido (US2)", () => {
+    it("o subtítulo vem da prop, e não está mais fixo em 'gasolina comum'", () => {
+      renderizar({ subtitulo: "Área visível do mapa · Etanol" });
+      expect(screen.getByText("Área visível do mapa · Etanol")).toBeTruthy();
+      expect(screen.queryByText(/gasolina comum/i)).toBeNull();
+    });
+
+    it("o slot do seletor fica no cabeçalho, antes da régua e da ordem de preço", () => {
+      renderizar({ seletor: <div role="radiogroup" aria-label="Combustível" /> });
+      const seletor = screen.getByRole("radiogroup", { name: "Combustível" });
+      const ordem = screen.getByRole("group", { name: "Ordem de preço" });
+      expect(seletor.compareDocumentPosition(ordem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(seletor.compareDocumentPosition(screen.getByRole("heading", { level: 3, name: "Coletas recentes" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("a lista vazia mostra o texto do viewmodel, com 'Ver a região inteira'", async () => {
+      const onVerRegiaoInteira = vi.fn();
+      renderizar({ grupos: [], vazia: true, titulo: "0 postos nesta área", textoVazia: "Nenhum posto desta área vende GNV", onVerRegiaoInteira });
+      expect(screen.getByText("Nenhum posto desta área vende GNV")).toBeTruthy();
+      expect(screen.queryByText("Nenhum posto nesta área")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Ver a região inteira" }));
+      expect(onVerRegiaoInteira).toHaveBeenCalledTimes(1);
+    });
+
+    it("no GNV, o preço visível leva '/m³' e o leitor de tela ouve 'por metro cúbico' (R9)", () => {
+      const gnv: ItemListaVM = { ...recente, preco: `R$${NBSP}4,89/m³`, precoAcessivel: `R$${NBSP}4,89 por metro cúbico` };
+      renderizar({ grupos: [{ titulo: "Coletas recentes", itens: [gnv] }] });
+      const item = screen.getByRole("link", { name: /IGUEP/ });
+      expect(item.textContent).toContain(`R$${NBSP}4,89 por metro cúbico`);
+      const visivel = item.querySelector("[data-preco]");
+      expect(visivel?.getAttribute("aria-hidden")).toBe("true");
+      expect(visivel?.textContent).toBe(`R$${NBSP}4,89/m³`);
+      // O "/m³" fica junto do número, sem quebrar a linha (contrato de UI, "Formatação").
+      expect(visivel?.className).toContain("whitespace-nowrap");
+    });
   });
 
   it("carregando mostra 'Buscando os preços…' em role=status", () => {

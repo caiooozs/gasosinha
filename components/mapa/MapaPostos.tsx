@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Map as Mapa, Marker, type MapRef } from "react-map-gl/maplibre";
 import { IconeMais, IconeMenos } from "@/components/marca/Icones";
+import type { Combustivel } from "@/features/combustiveis/domain/combustiveis";
 import { REGIAO_PADRAO, type Limites } from "@/features/busca/data/municipios-rmr";
 import type { PlanoFoco } from "@/features/postos/domain/foco";
 import type { Bbox } from "@/features/postos/domain/tipos";
@@ -55,6 +56,8 @@ export type MapaPostosProps = {
   seguirPessoa?: boolean;
   /** A pessoa arrastou o mapa: o modo seguir desliga. */
   aoArrastarMapa?: () => void;
+  /** O combustível dos marcadores, só para a marca de tempo da troca. */
+  combustivel?: Combustivel;
 };
 
 // O MapLibre 6 procura o worker ao lado do próprio arquivo (`./maplibre-gl-worker.mjs`), caminho
@@ -80,6 +83,9 @@ const LARGURA_DETALHE = 336 + 16;
 // Marcas de tempo do carregamento do mapa, para medir o SC-003 (T102).
 const MARCA_MAPA_CARREGADO = "gasosinha:mapa-carregado";
 const MARCA_MARCADORES = "gasosinha:marcadores-na-tela";
+// Os marcadores de um combustível recém-escolhido na tela (R12 da 002): com a marca
+// "gasosinha:combustivel-trocado" do useCombustivel, mede quanto a troca leva.
+const MARCA_MARCADORES_COMBUSTIVEL = "gasosinha:marcadores-do-combustivel";
 
 const BOTAO_ZOOM =
   "flex size-11 cursor-pointer items-center justify-center text-ink hover:bg-glass-fill focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink";
@@ -149,6 +155,7 @@ export function MapaPostos({
   pontoPessoa = null,
   seguirPessoa = false,
   aoArrastarMapa,
+  combustivel,
 }: MapaPostosProps) {
   const mapaRef = useRef<MapRef>(null);
   const carregouRef = useRef(false);
@@ -241,6 +248,22 @@ export function MapaPostos({
   useEffect(() => {
     if (temMarcadores && performance.getEntriesByName(MARCA_MARCADORES).length === 0) performance.mark(MARCA_MARCADORES);
   }, [temMarcadores]);
+
+  // Os marcadores do combustível novo chegam no mesmo render que a troca. A marca espera a pintura:
+  // o quadro seguinte começa, e o setTimeout roda depois de ele ser pintado.
+  const combustivelAnteriorRef = useRef(combustivel);
+  useEffect(() => {
+    if (combustivel === combustivelAnteriorRef.current) return;
+    combustivelAnteriorRef.current = combustivel;
+    let tempo: ReturnType<typeof setTimeout> | undefined;
+    const quadro = requestAnimationFrame(() => {
+      tempo = setTimeout(() => performance.mark(MARCA_MARCADORES_COMBUSTIVEL), 0);
+    });
+    return () => {
+      cancelAnimationFrame(quadro);
+      clearTimeout(tempo);
+    };
+  }, [combustivel]);
 
   return (
     <div className="absolute inset-0">

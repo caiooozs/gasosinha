@@ -10,6 +10,7 @@ function posto(cnpj: string, nome: string, coleta?: { data: string; preco: numbe
     cnpj,
     nome,
     bandeira: null,
+    combustivel: "gasolina_comum",
     municipio: "RECIFE",
     lat: -8.06,
     lng: -34.91,

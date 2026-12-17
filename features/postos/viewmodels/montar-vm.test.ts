@@ -6,7 +6,7 @@ const HOJE = "2026-10-27";
 const NBSP = " ";
 const FONTE = "ANP – Levantamento de Preços de Combustíveis";
 
-const base = { municipio: "RECIFE", lat: -8.06, lng: -34.91 };
+const base = { municipio: "RECIFE", lat: -8.06, lng: -34.91, combustivel: "gasolina_comum" } as const;
 const recente: PostoNoMapa = {
   ...base,
   cnpj: "1",
@@ -65,6 +65,7 @@ describe("montarGruposLista", () => {
       bandeira: "VIBRA",
       semPreco: false,
       preco: `R$${NBSP}6,59`,
+      precoAcessivel: `R$${NBSP}6,59`,
       data: "20/10/2026",
       idade: "há 7 dias",
       antiga: false,
@@ -108,6 +109,25 @@ describe("montarGruposLista", () => {
     });
   });
 
+  it("no GNV, o preço leva '/m³', a diferença curta não, e os textos acessíveis dizem 'por metro cúbico' (R9)", () => {
+    const gnv = (p: PostoNoMapa): PostoNoMapa => ({ ...p, combustivel: "gnv" });
+    const [grupo] = montarGruposLista([gnv(recente), gnv(recenteBarato)], HOJE, "asc");
+    const [barato, caro] = grupo.itens;
+    expect(barato.preco).toBe(`R$${NBSP}6,19/m³`);
+    expect(barato.precoAcessivel).toBe(`R$${NBSP}6,19 por metro cúbico`);
+    expect(caro.acimaDoMaisBarato).toEqual({ curto: "+0,40", acessivel: `R$${NBSP}0,40 por metro cúbico acima do mais barato da área` });
+    expect(caro.variacao).toEqual({
+      valor: "+0,10 (+1,5%)",
+      data: "13/10",
+      acessivel: `Variação: +R$${NBSP}0,10 por metro cúbico (+1,5%) desde 13/10/2026`,
+    });
+  });
+
+  it("por litro, o preço acessível é igual ao visível", () => {
+    const [grupo] = montarGruposLista([recente], HOJE, "asc");
+    expect(grupo.itens[0].precoAcessivel).toBe(`R$${NBSP}6,59`);
+  });
+
   it("item sem preço não tem preço, data, idade nem fonte", () => {
     const [grupo] = montarGruposLista([semPreco], HOJE, "asc");
     expect(grupo.itens[0]).toEqual({
@@ -141,6 +161,14 @@ describe("montarRegua", () => {
 
   it("sem duas coletas recentes com preços diferentes, não há régua", () => {
     expect(montarRegua([recente, antiga], HOJE)).toBeNull();
+  });
+
+  it("no GNV, o menor e o maior levam '/m³'; a diferença, que é curta, não", () => {
+    const regua = montarRegua([{ ...recente, combustivel: "gnv" }, { ...recenteBarato, combustivel: "gnv" }], HOJE);
+    expect(regua).toMatchObject({ menor: `R$${NBSP}6,19/m³`, maior: `R$${NBSP}6,59/m³`, diferenca: `R$${NBSP}0,40` });
+    expect(regua?.descricao).toBe(
+      `Preços das coletas recentes da área: de R$${NBSP}6,19 por metro cúbico a R$${NBSP}6,59 por metro cúbico, diferença de R$${NBSP}0,40 (6,5%).`,
+    );
   });
 });
 
@@ -212,5 +240,23 @@ describe("montarMarcadores", () => {
       ["2", false],
       ["4", true],
     ]);
+  });
+
+  it("com o posto aberto fora da lista (ele não vende o combustível escolhido), nada sai marcado nem é criado", () => {
+    const itens = [
+      { tipo: "posto" as const, posto: antiga },
+      { tipo: "posto" as const, posto: recenteBarato },
+    ];
+    const { marcadores } = montarMarcadores(itens, HOJE, new Set(), "99999999000199");
+    expect(marcadores.map((m) => [m.cnpj, m.selecionado])).toEqual([
+      ["2", false],
+      ["4", false],
+    ]);
+  });
+
+  it("no GNV, o marcador mostra '/m³' e o nome acessível diz o combustível e 'por metro cúbico'", () => {
+    const { marcadores } = montarMarcadores([{ tipo: "posto", posto: { ...recenteBarato, combustivel: "gnv" } }], HOJE, new Set());
+    expect(marcadores[0].preco).toBe(`R$${NBSP}6,19/m³`);
+    expect(marcadores[0].nomeAcessivel).toBe(`RECENTE BARATO, ALE, GNV R$${NBSP}6,19 por metro cúbico há 2 d, coletado em 25/10/2026`);
   });
 });

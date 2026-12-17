@@ -51,12 +51,16 @@ export function LinhaPosto({ item, substituirHistorico = false }: { item: ItemLi
           <SeloSemPreco />
         ) : (
           <>
+            {/* No GNV, o visível traz "/m³" e o leitor de tela ouve "por metro cúbico" (R9). */}
             {item.preco && (
-              <Moeda
-                texto={item.preco}
-                className="text-[20px] leading-6 font-semibold tracking-[-0.02em] text-ink md:text-[17px] md:leading-[22px]"
-              />
+              <span data-preco="" aria-hidden="true" className="whitespace-nowrap">
+                <Moeda
+                  texto={item.preco}
+                  className="text-[20px] leading-6 font-semibold tracking-[-0.02em] text-ink md:text-[17px] md:leading-[22px]"
+                />
+              </span>
             )}
+            {item.precoAcessivel && <span className="sr-only">{item.precoAcessivel}</span>}
             {/* "+0,40 · ANP": quanto custa a mais que o mais barato da área, e a fonte. */}
             <span aria-hidden="true" className="text-xs whitespace-nowrap text-ink-3 tabular-nums">
               {item.acimaDoMaisBarato && <>{item.acimaDoMaisBarato.curto} · </>}

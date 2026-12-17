@@ -4,7 +4,7 @@ import type { PostoNoMapa } from "./tipos";
 
 const HOJE = "2026-10-27";
 const FONTE = "ANP – Levantamento de Preços de Combustíveis";
-const base = { municipio: "RECIFE", lat: -8.06, lng: -34.91, nome: "POSTO", bandeira: null };
+const base = { municipio: "RECIFE", lat: -8.06, lng: -34.91, nome: "POSTO", bandeira: null, combustivel: "gasolina_comum" } as const;
 
 function posto(cnpj: string, precoMilesimos?: number, data = "2026-10-20"): PostoNoMapa {
   return precoMilesimos === undefined ? { ...base, cnpj } : { ...base, cnpj, coletaAtual: { data, precoMilesimos, fonte: FONTE } };

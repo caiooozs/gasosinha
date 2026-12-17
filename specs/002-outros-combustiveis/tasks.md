@@ -716,7 +716,7 @@ O roteiro é o quickstart, seção 5, "Seletor".
 
 ### Tests for User Story 2 (escrever primeiro; devem falhar) ⚠️
 
-- [ ] T046 [P] [US2] Escrever `features/postos/domain/combustivel-do-posto.test.ts`.
+- [X] T046 [P] [US2] Escrever `features/postos/domain/combustivel-do-posto.test.ts`.
   - **`vendeCombustivel(posto, c)`**:
     - verdadeiro pelo cadastro;
     - verdadeiro por haver coleta, mesmo sem o cadastro;
@@ -732,7 +732,7 @@ O roteiro é o quickstart, seção 5, "Seletor".
     - o mesmo posto aparece na visão `etanol`;
     - um posto sem nenhum dos seis → não aparece em nenhuma visão;
     - a ordem de entrada é mantida.
-- [ ] T047 [P] [US2] Atualizar `features/postos/services/linha-postos.test.ts` para a linha do RPC
+- [X] T047 [P] [US2] Atualizar `features/postos/services/linha-postos.test.ts` para a linha do RPC
   `postos_com_combustiveis_na_area`.
   - **Linha completa**: `combustiveis` e `coletas` com duas entradas viram
     `PostoComCombustiveis`, com `coletas.etanol.atual` e `anterior` em milésimos.
@@ -743,7 +743,7 @@ O roteiro é o quickstart, seção 5, "Seletor".
   - **`preco_anterior: null`**: vira só `atual`.
   - **`coletas` nulo ou `{}`**: vira `{}`.
   - **Linha sem CNPJ, nome ou coordenada**: vira `null`, como na 001.
-- [ ] T048 [P] [US2] Atualizar `features/postos/domain/rotulos.test.ts` e
+- [X] T048 [P] [US2] Atualizar `features/postos/domain/rotulos.test.ts` e
   `features/postos/viewmodels/montar-vm.test.ts`.
   - **`PostoNoMapa.combustivel`**: todas as fábricas de posto dos testes ganham `combustivel:
     'gasolina_comum'`, e os textos da 001 continuam iguais.
@@ -760,13 +760,13 @@ O roteiro é o quickstart, seção 5, "Seletor".
   - **`montarMarcadores` com um `selecionado` fora da lista** (o posto aberto não vende o
     combustível escolhido): nenhum marcador sai marcado, nenhum marcador é criado para ele, e
     nada lança.
-- [ ] T049 [P] [US2] Atualizar `features/postos/viewmodels/useListaPostos.test.tsx` para
+- [X] T049 [P] [US2] Atualizar `features/postos/viewmodels/useListaPostos.test.tsx` para
   `useListaPostos(postos, hoje, { combustivel, totalNaArea })`.
   - O `subtitulo` é "Área visível do mapa · Etanol".
   - Com 0 postos e `totalNaArea: 0` → `vazia: true`, `textoVazia: 'Nenhum posto nesta área'`.
   - Com 0 postos e `totalNaArea: 5` no GNV → `textoVazia: 'Nenhum posto desta área vende GNV'`.
   - Os grupos e a régua continuam como na 001.
-- [ ] T050 [P] [US2] Escrever `components/combustivel/SeletorCombustivel.test.tsx`.
+- [X] T050 [P] [US2] Escrever `components/combustivel/SeletorCombustivel.test.tsx`.
   - **Estrutura**: há um `radiogroup` com o nome "Combustível" e seis `radio` com os nomes do
     FR-022, na ordem fixa; o escolhido está `checked`.
   - **Teclado**: a seta para a direita move a escolha e chama `onEscolher('gasolina_aditivada')`.
@@ -776,7 +776,12 @@ O roteiro é o quickstart, seção 5, "Seletor".
   - **`FolhaCombustivel`**:
     - com `aberta`, tem um diálogo com o título "Escolher combustível";
     - Esc chama `onFechar`.
-- [ ] T051 [P] [US2] Atualizar `components/lista/PilulaLista.test.tsx`.
+  - **Registro (16/12/2026)**: no teste do teclado, a seta fica pressionada até a escolha
+    (`{ArrowRight>}`), porque o Radix move o foco num `setTimeout` e só escolhe se a tecla ainda
+    estiver descida, como num teclado de verdade. Os 33 testes novos da fase (T046–T052)
+    falharam antes da implementação, e as suítes de `combustivel-do-posto` e do seletor
+    falharam por faltar o módulo.
+- [X] T051 [P] [US2] Atualizar `components/lista/PilulaLista.test.tsx`.
   - **`PilulaCelular`**:
     - mostra o combustível;
     - tem o botão com o nome acessível "Combustível: Etanol. Trocar", que chama
@@ -784,14 +789,14 @@ O roteiro é o quickstart, seção 5, "Seletor".
     - em 320 px, o nome aparece inteiro.
   - **`PilulaLista`**: mostra "Etanol" junto do título.
   - Os casos de carregando, vazio e erro da 001 continuam passando.
-- [ ] T052 [P] [US2] Atualizar `components/lista/ListaPostos.test.tsx`.
+- [X] T052 [P] [US2] Atualizar `components/lista/ListaPostos.test.tsx`.
   - O slot `seletor` é renderizado no cabeçalho.
   - O subtítulo vem da prop, e não está mais fixo em "gasolina comum".
   - A lista vazia mostra o `textoVazia` com "Ver a região inteira".
 
 ### Implementation for User Story 2
 
-- [ ] T053 🔒 [US2] Criar `supabase/migrations/20261215120200_rpc_postos_com_combustiveis.sql`
+- [X] T053 🔒 [US2] Criar `supabase/migrations/20261215120200_rpc_postos_com_combustiveis.sql`
   (migration A3), com a função `public.postos_com_combustiveis_na_area(oeste, sul, leste, norte double precision)`,
   conforme o contrato.
   - **Base**: a mesma CTE `area`, com o arredondamento para fora em `numeric`, o recorte da RMR
@@ -805,7 +810,16 @@ O roteiro é o quickstart, seção 5, "Seletor".
     data_coleta desc) <= 2`, que usa o índice único de `precos`. Sem coletas, devolve `'{}'::json`.
   - **O que não muda**: o `postos_na_area` antigo fica **intocado** até a migration B.
   - **Grants**: `comment on function` e `grant execute` para `anon` e `authenticated`.
-- [ ] T054 🙋 [US2] Aplicar a migration A3 (T053), conforme o quickstart, seção 2.3.
+  - **Registro (16/12/2026)**: criada; aguarda a revisão humana (🔒) antes do T054.
+    - Em vez de um `row_number() over (partition by produto …)` sobre todas as coletas do posto,
+      a lateral percorre os seis produtos (`unnest`) e, para cada um, lê as duas coletas mais
+      recentes com `order by data_coleta desc limit 2`, como o `postos_na_area` da 001. Assim o
+      índice único `(cnpj, produto, data_coleta)` é lido de trás para a frente, em 6 buscas curtas
+      por posto, sem ler o histórico completo que a Fase 2 carregou.
+    - `lib/supabase/tipos.ts` ganhou à mão a entrada do RPC, no formato do `gen types`, para o
+      typecheck passar antes do T054; o passo 2 do T054 regenera o arquivo e confere que não há
+      diferença.
+- [X] T054 🙋 [US2] Aplicar a migration A3 (T053), conforme o quickstart, seção 2.3.
   1. `db push --dry-run` e depois `--remote`.
   2. Regenerar `lib/supabase/tipos.ts`.
   3. No SQL Editor, `select count(*) from postos_com_combustiveis_na_area(-35.32, -8.66, -34.74,
@@ -814,28 +828,53 @@ O roteiro é o quickstart, seção 5, "Seletor".
      -o NUL -w "%{size_download}"` com `Accept-Encoding: gzip` e sem, em
      `/rest/v1/rpc/postos_com_combustiveis_na_area`.
   5. Registrar o tamanho aqui e comparar com a estimativa do R5 (cerca de 230 KB sem compressão).
-- [ ] T055 [US2] Atualizar os tipos em `features/postos/domain/tipos.ts`.
+  - **Registro (17/12/2026)**: o usuário revisou a A3 e a aplicou à mão no SQL Editor, como a A2, em
+    vez do `db push`.
+    - Conferências com `supabase db query --remote --read-only`: o corpo da função no banco é igual
+      ao do arquivo; ela é `stable`, `security invoker`, com `search_path=public, extensions`, o
+      comentário novo e `execute` para `anon` e `authenticated`; o `postos_na_area` continua lá.
+    - Com autorização do usuário, `npx supabase migration repair --status applied 20261215120100
+      20261215120200 --remote --yes` registrou a A2 e a A3 no histórico remoto (o CLI 3.6.0 pede o
+      `--yes` no modo agente). O `migration list` mostra as duas dos dois lados.
+    - Tipos regenerados: nenhuma diferença da entrada escrita à mão no T053.
+    - Na RMR inteira, a função devolve 403 postos, os mesmos 403 do `postos_na_area` e dos postos
+      ativos com localização. Deles, 277 não têm coleta nenhuma, e 8 não têm gasolina comum nem no
+      cadastro nem nas coletas.
+    - **Tamanho** pela API pública, com a chave publishable: 191.898 bytes sem compressão (abaixo
+      dos cerca de 230 KB do R5) e 22.345 bytes com gzip. O `postos_na_area` da 001 dá 107.158 e
+      15.838 bytes.
+    - **Tempo** de três chamadas com gzip: 0,26 s a 0,30 s, contra 0,21 s a 0,29 s do
+      `postos_na_area`.
+- [X] T055 [US2] Atualizar os tipos em `features/postos/domain/tipos.ts`.
   - `PostoNoMapa` ganha `combustivel: Combustivel`, obrigatório.
   - Novo `PostoComCombustiveis`, conforme o data-model.
   - **Atualizar os testes existentes** que montam `PostoNoMapa`, achando-os com `grep -rln
     "coletaAtual\|PostoNoMapa" features components`, para passarem `combustivel:
     'gasolina_comum'`. Os testes da 001 continuam verdes sem mudar o que esperam.
-- [ ] T056 [US2] Criar `features/postos/domain/combustivel-do-posto.ts` para o T046.
+- [X] T056 [US2] Criar `features/postos/domain/combustivel-do-posto.ts` para o T046.
   - Contém `vendeCombustivel` e `postosDoCombustivel`.
   - Puro e sem I/O.
   - **Depende de**: T014 e T055.
-- [ ] T057 [US2] Implementar o T047 em `features/postos/services/linha-postos.ts`, com a
+- [X] T057 [US2] Implementar o T047 em `features/postos/services/linha-postos.ts`, com a
   `LinhaPostosComCombustiveis` e a `linhaParaPostoComCombustiveis`.
   - **`features/postos/services/postos.service.ts`**: `buscarPostosNaArea` passa a chamar
     `postos_com_combustiveis_na_area` e devolve `PostoComCombustiveis[]`.
   - **`features/postos/viewmodels/chaves.ts`**: a chave fica
     `['postos-com-combustiveis', ...bbox]`.
-- [ ] T058 [US2] Implementar o T048 em `features/postos/domain/rotulos.ts` e
+  - **Registro (16/12/2026)**: a `LinhaPostosNaArea` e a `linhaParaPosto` da 001 saíram, porque
+    nada mais chama o `postos_na_area`. Uma data fora de `AAAA-MM-DD` também descarta a entrada
+    (o `formatarData` lançaria erro).
+- [X] T058 [US2] Implementar o T048 em `features/postos/domain/rotulos.ts` e
   `features/postos/viewmodels/montar-vm.ts`.
   - A unidade e o `nomeEmFrase` vêm de `infoCombustivel(posto.combustivel)`.
   - Na régua, vêm do primeiro posto, porque todos são do mesmo combustível.
   - Nada mais muda na ordenação, no agrupamento e no "mais barato".
-- [ ] T059 [US2] Atualizar `features/postos/viewmodels/usePostosNaArea.ts`.
+  - **Registro (16/12/2026)**: os textos para leitores de tela usam "por metro cúbico", como o R9
+    pede, e não o "/m³" visível: o `acessivel` da variação usa `formatarVariacao(…, { unidade,
+    acessivel: true })`, e a `descricao` da régua usa `formatarPrecoAcessivel` no menor e no
+    maior. O item da lista ganhou `precoAcessivel`, para a `LinhaPosto` repetir o padrão do
+    detalhe (visível `aria-hidden` e o texto falado em `sr-only`).
+- [X] T059 [US2] Atualizar `features/postos/viewmodels/usePostosNaArea.ts`.
   - **Antes de qualquer outro cálculo**: lê `useCombustivel()` e aplica
     `postosDoCombustivel(dados, combustivel)` dentro de um `useMemo`.
   - **`totalNaArea`**: expõe a contagem dos postos visíveis antes do filtro.
@@ -851,9 +890,14 @@ O roteiro é o quickstart, seção 5, "Seletor".
     combustível recém-escolhido estiverem na tela (efeito depois da pintura), sem afetar a marca
     `gasosinha:marcadores-na-tela` da 001.
   - **Depende de**: T020, T056 e T057.
-- [ ] T060 [US2] Implementar o T049 em `features/postos/viewmodels/useListaPostos.ts`, com o
+  - **Registro (16/12/2026)**: a marca é gravada num `setTimeout` dentro de um
+    `requestAnimationFrame`, depois da pintura, porque a escolha é um clique, e o React roda os
+    efeitos de eventos discretos antes de pintar.
+- [X] T060 [US2] Implementar o T049 em `features/postos/viewmodels/useListaPostos.ts`, com o
   `subtitulo` e o `textoVazia`.
-- [ ] T061 [P] [US2] Criar, para o T050:
+  - **Registro (16/12/2026)**: a chave da paginação ganhou o combustível, para a lista voltar à
+    primeira página ao trocar de combustível mesmo quando o conjunto de postos é o mesmo.
+- [X] T061 [P] [US2] Criar, para o T050:
   - `components/combustivel/SeletorCombustivel.tsx`, sobre `components/ui/radio-group.tsx`. São
     chips com o ícone de marcação no escolhido e alvos de pelo menos 44 px no celular. Quebram em
     linhas e nunca cortam o nome (FR-022).
@@ -861,7 +905,7 @@ O roteiro é o quickstart, seção 5, "Seletor".
   - `components/combustivel/FolhaCombustivel.tsx`, com o `Drawer` do `vaul`, como a
     `FolhaLista`.
   - Os três só renderizam.
-- [ ] T062 [US2] Implementar o T051 e o T052.
+- [X] T062 [US2] Implementar o T051 e o T052.
   - **`components/lista/ListaPostos.tsx`**: o slot `seletor`, o `subtitulo` da prop e o
     `textoVazia`.
   - **`components/lista/PilulaLista.tsx`**:
@@ -870,7 +914,21 @@ O roteiro é o quickstart, seção 5, "Seletor".
       preciso.
   - **`components/mapa/BarraApp.tsx`**: a variante `celular` deixa de ter "Gasolina comum" fixo e
     recebe o nome do combustível por prop.
-- [ ] T063 [US2] Ligar tudo em `components/mapa/TelaMapa.tsx`.
+  - **Registro (16/12/2026)**, mobile first:
+    - **`PilulaCelular`**: abaixo de 640 px, são sempre duas linhas, e não só em 320 px. Na
+      primeira, o botão do combustível, com a largura toda; na segunda, a lista e a busca. Mesmo em
+      360 px, "Gasolina comum" e "403 postos · Ver lista" não cabem numa linha, e duas linhas fixas
+      evitam que a barra mude de altura (e o enquadramento do mapa) conforme o nome do
+      combustível. Abaixo de 360 px, o botão mostra só a seta, sem a palavra "Trocar", para
+      "Gasolina aditivada" caber numa linha; o "Trocar" continua no nome acessível. O botão de
+      localização ficou alinhado à linha da lista.
+    - **`Moeda`**: o "/m³" do GNV fica pequeno, como o "R$", e o valor não quebra a linha.
+    - Conferido no Chrome sem interface em 320 px e 360 px: sem rolagem lateral, o nome do
+      combustível inteiro, chips de 44 px na folha. Escolher fecha a folha, devolve o foco ao botão
+      da pílula e anuncia "Mostrando os preços de gasolina aditivada". No computador (1280 px), o
+      seletor fica no cabeçalho do cartão, com chips de 32 px, e a pílula recolhida mostra
+      "Etanol · … · Ver lista".
+- [X] T063 [US2] Ligar tudo em `components/mapa/TelaMapa.tsx`.
   - **Combustível**: chama `useCombustivel()` e passa o `<SeletorCombustivel>` ao slot da
     `ListaPostos` (computador), o nome às pílulas e o `<AnuncioCombustivel>` com o `anuncio`.
   - **Celular**: a `<FolhaCombustivel>`, com o estado `aberta` em memória. Fechar devolve o foco
@@ -881,13 +939,57 @@ O roteiro é o quickstart, seção 5, "Seletor".
     combustíveis, a data da coleta e como o preço variou." (contrato de UI, "Textos fixos que
     mudam").
   - **Depende de**: T059 a T062.
-- [ ] T064 [US2] Validar a US2.
+  - **Registro (16/12/2026)**: na folha do celular, só a escolha por toque ou clique fecha a folha.
+    As setas também escolhem (é um grupo de rádios), e fechar a cada seta impediria quem usa
+    teclado de passar pelas opções; Esc e "Fechar" fecham sempre. O `h1`, a descrição do layout
+    e o `combustivel` do `MapaPostos` (para a marca da troca) foram ligados aqui.
+- [X] T064 [US2] Validar a US2.
   1. Rodar `npm run typecheck`, `npm run lint` e `npm test`.
   2. Seguir o quickstart, seção 5, "Seletor", com todos os itens: GNV, os 8 postos sem gasolina
      comum, a navegação privada e o celular em 360 px e 320 px.
   3. Conferir no Network que a troca não faz requisição.
   4. Conferir o teclado e o anúncio com o leitor de tela (seção 9).
   5. Rodar `npm run build`.
+  - **Registro (17/12/2026)**: validado no build de produção (`next start`) com o banco remoto,
+    pelo Chrome sem interface.
+    - **Qualidade**: typecheck e lint verdes, 599 testes verdes, build verde (412 páginas).
+    - **Seletor no computador (1280 px)**: abre na gasolina comum. Com o etanol, a lista, a régua
+      (de R$ 4,43 a R$ 4,99) e os nomes dos marcadores passam ao etanol. A troca não faz
+      requisição: a página continua com uma só chamada ao RPC da área. Os marcadores do combustível
+      novo chegam 44 ms depois da escolha (entre as marcas `gasosinha:combustivel-trocado` e
+      `gasosinha:marcadores-do-combustivel`), e o anúncio é "Mostrando os preços de etanol".
+      Depois de recarregar, o GNV continua escolhido.
+    - **GNV**: 109 postos na RMR, como na consulta. O preço da lista é "R$ 4,89/m³", com "R$ 4,89
+      por metro cúbico" para o leitor de tela, e o marcador diz "…, GNV R$ 4,89 por metro cúbico
+      há 8 d, coletado em 09/12/2026".
+    - **Lista vazia**: com o diesel S500 (os 8 postos que o vendem ficam em Goiana, fora da área
+      inicial no computador), a lista diz "Nenhum posto desta área vende diesel S500", com "Ver a
+      região inteira". Em volta de Ilha de Itamaracá, a área ainda pega um posto de GNV de
+      Igarassu.
+    - **Postos sem gasolina comum**: no celular, a gasolina comum mostra 395 dos 403 postos. O
+      01720723000128 (só diesel S10), aberto pela página dele com o etanol escolhido, fica sem
+      marcador e fora da lista. O painel continua aberto, com o destaque no Diesel S10. Ao escolher
+      o Diesel S10, o marcador volta, destacado, e o posto entra na lista; ao voltar à gasolina
+      comum, ele sai de novo, e o painel continua aberto.
+    - **Navegação privada**: com o `localStorage` lançando erro, o site abre na gasolina comum,
+      sem erro no console, e a escolha do etanol vale na visita.
+    - **Celular (360 px e 320 px)**: sem rolagem lateral. A pílula mostra "Gasolina comum" e "395
+      postos · Ver lista", e depois "GNV" e "109 postos · Ver lista", sempre com 101 px de altura.
+      A folha abre, a escolha a fecha e devolve o foco ao botão da pílula. Na folha da lista, o
+      subtítulo é "Área visível do mapa · GNV", e a régua cabe em 320 px ("R$ 4,79/m³ mais barato").
+    - **Teclado**: com o foco no chip escolhido, a seta para a esquerda escolhe o vizinho, e o foco
+      fica visível (contorno sólido de 2 px, `:focus-visible`).
+    - **Fica para o T077**: o leitor de tela de verdade (o anúncio foi conferido no DOM, na região
+      `aria-live`) e o Lighthouse, que não está instalado aqui.
+    - **Achados fora do escopo**, ambos já no site publicado (001):
+      - Na página `/postos/<cnpj>`, o HTML traz uma segunda cópia da tela (lista, seletor e `h1`)
+        dentro de `<div hidden id="S:0">`, o bloco do streaming que nunca é trocado de lugar. Ela
+        fica escondida e não é lida, mas pesa no DOM. Parece ligado ao achado do T044 (o HTML
+        estático dessa página só tem o "Carregando posto…").
+      - No computador, em telas largas (1280 × 800), nem a abertura nem "Ver a região inteira"
+        mostram Goiana: o `maxBounds` do mapa (a região ±0,3°) é estreito na longitude, e o
+        MapLibre aproxima o zoom para não passar dele. São 27 dos 403 postos fora da área inicial,
+        entre eles os 8 do diesel S500. No celular, em pé, a região inteira aparece.
 
 **Checkpoint**: as US1 e US2 funcionam. O usuário commita a fase e faz o push, que publica a US1 e
 a US2 **juntas** (T075). A Fase 2 já gravou as listas e o histórico.

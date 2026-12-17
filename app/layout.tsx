@@ -27,7 +27,7 @@ const faustina = Faustina({
 export const metadata: Metadata = {
   title: "Gasosinha",
   description:
-    "Mapa dos postos da Região Metropolitana do Recife com o preço da gasolina comum, a data da coleta e como o preço variou.",
+    "Mapa dos postos da Região Metropolitana do Recife com o preço dos combustíveis, a data da coleta e como o preço variou.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
 };
 

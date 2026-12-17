@@ -5,11 +5,16 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { AtribuicaoFontes } from "@/components/avisos/AtribuicaoFontes";
 import { BuscaCidade } from "@/components/busca/BuscaCidade";
+import { AnuncioCombustivel } from "@/components/combustivel/AnuncioCombustivel";
+import { FolhaCombustivel } from "@/components/combustivel/FolhaCombustivel";
+import { SeletorCombustivel } from "@/components/combustivel/SeletorCombustivel";
 import { FolhaLista } from "@/components/lista/FolhaLista";
 import { ListaPostos } from "@/components/lista/ListaPostos";
 import { BotaoRecolherLista, PilulaCelular, PilulaLista } from "@/components/lista/PilulaLista";
 import { Logotipo } from "@/components/marca/Marca";
 import { REGIAO_PADRAO, type Limites } from "@/features/busca/data/municipios-rmr";
+import type { Combustivel } from "@/features/combustiveis/domain/combustiveis";
+import { useCombustivel } from "@/features/combustiveis/viewmodels/useCombustivel";
 import { useAcompanharLocalizacao } from "@/features/localizacao/viewmodels/useAcompanharLocalizacao";
 import { usePontoDaPessoa } from "@/features/localizacao/viewmodels/usePontoDaPessoa";
 import type { PlanoFoco } from "@/features/postos/domain/foco";
@@ -65,11 +70,12 @@ const CARTAO_DETALHE =
 /**
  * Composição cliente da tela do mapa, na forma da identidade visual (Paper: "04 Mapa · desktop ·
  * glass"):
- * - no celular (D9), o mapa livre, com uma barra compacta embaixo (contagem, "Ver lista" e busca),
- *   o botão de localização e a linha das fontes; a lista abre numa folha arrastável, na metade da
- *   tela ou em tela cheia, e a busca num campo no topo;
- * - a partir de `md`, o mapa ocupa a tela e a lista flutua num cartão de vidro de 336 px, que pode
- *   ser recolhido numa pílula (D6).
+ * - no celular (D9), o mapa livre, com uma barra compacta embaixo (o combustível, a contagem, "Ver
+ *   lista" e a busca), o botão de localização e a linha das fontes; a lista abre numa folha
+ *   arrastável, na metade da tela ou em tela cheia, a escolha do combustível numa folha modal, e a
+ *   busca num campo no topo;
+ * - a partir de `md`, o mapa ocupa a tela e a lista flutua num cartão de vidro de 336 px, com a
+ *   escolha do combustível no cabeçalho; o cartão pode ser recolhido numa pílula (D6).
  * Os dados vêm só dos viewmodels (Princípio IV).
  */
 export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
@@ -79,6 +85,19 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
   const tituloFolhaRef = useRef<HTMLHeadingElement>(null);
   const { tema } = useTema();
   const celular = useTelaCelular();
+
+  // O combustível escolhido (US2): vale para o mapa, a lista e o detalhe (FR-016). No celular, a
+  // escolha abre numa folha, e o foco volta ao botão da pílula quando ela fecha.
+  const combustivel = useCombustivel();
+  const [folhaCombustivelAberta, setFolhaCombustivelAberta] = useState(false);
+  const botaoCombustivelRef = useRef<HTMLButtonElement>(null);
+  // As setas também escolhem (grupo de rádios): a folha só fecha com a escolha por toque ou clique,
+  // para quem usa teclado poder passar pelas opções; Esc e "Fechar" fecham sempre.
+  const escolhaPorToqueRef = useRef(false);
+  const escolherNaFolha = (escolhido: Combustivel) => {
+    combustivel.escolher(escolhido);
+    if (escolhaPorToqueRef.current) setFolhaCombustivelAberta(false);
+  };
 
   // No computador, a lista pode ser recolhida numa pílula, e o mapa ganha a área toda (D6). O foco
   // vai para a pílula ao recolher e para o título da lista (ou para a busca) ao abrir.
@@ -162,7 +181,10 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
     hoje,
     selecionado: postoAberto,
   });
-  const lista = useListaPostos(postos.postosVisiveis, hoje);
+  const lista = useListaPostos(postos.postosVisiveis, hoje, {
+    combustivel: combustivel.combustivel,
+    totalNaArea: postos.totalNaArea,
+  });
 
   // No celular, uma folha na metade (a da lista, a do detalhe ou o cartão do link direto) cobre a
   // metade de baixo do mapa: a área visível e os enquadramentos descontam essa parte (D9). Com a
@@ -249,6 +271,8 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
   // A mesma lista, no cartão do computador e na folha do celular: só uma aparece por vez.
   const propsLista = {
     titulo: lista.titulo,
+    subtitulo: lista.subtitulo,
+    textoVazia: lista.textoVazia,
     grupos: lista.grupos,
     vazia: lista.vazia,
     sentido: lista.sentido,
@@ -264,7 +288,8 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
 
   return (
     <div onClickCapture={lembrarOrigem} className="relative flex min-h-0 flex-1 flex-col">
-      <h1 className="sr-only">Gasosinha: preço da gasolina comum nos postos da Região Metropolitana do Recife</h1>
+      <h1 className="sr-only">Gasosinha: preço dos combustíveis nos postos da Região Metropolitana do Recife</h1>
+      <AnuncioCombustivel texto={combustivel.anuncio} />
 
       <aside
         ref={painelRef}
@@ -284,7 +309,11 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
       >
         <div className="rolagem-fina flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-initial">
           <BarraApp variante="painel" className="flex" acao={<BotaoRecolherLista controla={idLista} onRecolher={recolherLista} />} />
-          <ListaPostos {...propsLista} tituloRef={tituloListaRef} />
+          <ListaPostos
+            {...propsLista}
+            tituloRef={tituloListaRef}
+            seletor={<SeletorCombustivel valor={combustivel.combustivel} opcoes={combustivel.opcoes} onEscolher={combustivel.escolher} />}
+          />
         </div>
       </aside>
 
@@ -303,6 +332,7 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
             pontoPessoa={pontoPessoa}
             seguirPessoa={localizacao.seguindo}
             aoArrastarMapa={localizacao.deixarDeSeguir}
+            combustivel={combustivel.combustivel}
             controles={
               <>
                 <BotaoTema variante="quadrado" />
@@ -313,17 +343,20 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
           />
         </div>
 
-        {/* Celular (D9): a barra compacta embaixo, com a linha das fontes e, na mesma linha da
-            pílula, o botão de localização, perto do polegar. */}
+        {/* Celular (D9): a barra compacta embaixo, com a linha das fontes e, ao lado da pílula,
+            o botão de localização, perto do polegar, na altura da linha da lista. */}
         <div
           ref={barraRef}
           className="absolute inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-20 flex flex-col gap-2 md:hidden"
         >
           <AtribuicaoFontes variante="linha" atualizadoEm={precosAtualizadosEm} />
-          <div className="flex items-center gap-2">
+          <div className="flex items-end gap-2">
             <div className="min-w-0 flex-1">
               <PilulaCelular
                 titulo={lista.tituloCurto}
+                combustivel={combustivel.nome}
+                onTrocarCombustivel={() => setFolhaCombustivelAberta(true)}
+                combustivelRef={botaoCombustivelRef}
                 estado={postos.estado}
                 vazia={lista.vazia}
                 aberta={folha.altura !== "fechada"}
@@ -381,6 +414,7 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
       >
         <PilulaLista
           titulo={lista.titulo}
+          combustivel={combustivel.nome}
           controla={idLista}
           expandirRef={pilulaRef}
           onExpandir={() => expandirLista("titulo")}
@@ -407,6 +441,26 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
             <AtribuicaoFontes atualizadoEm={precosAtualizadosEm} className="px-5 pt-6 pb-4" />
           </div>
         </FolhaLista>
+      )}
+
+      {/* Celular: a escolha do combustível, numa folha modal aberta pela pílula. */}
+      {celular && (
+        <FolhaCombustivel
+          aberta={folhaCombustivelAberta}
+          onFechar={() => setFolhaCombustivelAberta(false)}
+          focoAoFechar={botaoCombustivelRef}
+        >
+          <div
+            onPointerDown={() => {
+              escolhaPorToqueRef.current = true;
+            }}
+            onKeyDown={() => {
+              escolhaPorToqueRef.current = false;
+            }}
+          >
+            <SeletorCombustivel valor={combustivel.combustivel} opcoes={combustivel.opcoes} onEscolher={escolherNaFolha} />
+          </div>
+        </FolhaCombustivel>
       )}
 
       {detalhe && (

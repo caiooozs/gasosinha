@@ -41,8 +41,10 @@ export type ItemListaVM = {
   /** Já como "bandeira não informada" quando nula. */
   bandeira: string;
   semPreco: boolean;
-  /** "R$ 6,59". */
+  /** "R$ 6,59"; no GNV, "R$ 4,89/m³" (R9). */
   preco?: string;
+  /** O preço para leitores de tela: igual ao visível, ou "R$ 4,89 por metro cúbico" no GNV. */
+  precoAcessivel?: string;
   /** "20/10/2026". */
   data?: string;
   /** "há 7 dias". */

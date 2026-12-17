@@ -14,6 +14,8 @@ describe("PilulaCelular (D9)", () => {
     onBuscar: () => {},
     onTentarDeNovo: () => {},
     onVerRegiaoInteira: () => {},
+    combustivel: "Etanol",
+    onTrocarCombustivel: () => {},
   };
 
   it("com postos: a contagem curta abre a lista, dizendo se ela está aberta; a busca fica ao lado", async () => {
@@ -57,12 +59,51 @@ describe("PilulaCelular (D9)", () => {
     render(<PilulaCelular {...base} estado="erro" />);
     expect(screen.getByRole("button", { name: "8 postos · Ver lista" })).toBeTruthy();
   });
+  describe("o combustível escolhido (US2)", () => {
+    it("mostra o combustível num botão 'Combustível: Etanol. Trocar', que chama onTrocarCombustivel", async () => {
+      const onTrocarCombustivel = vi.fn();
+      render(<PilulaCelular {...base} onTrocarCombustivel={onTrocarCombustivel} />);
+      const trocar = screen.getByRole("button", { name: "Combustível: Etanol. Trocar" });
+      expect(trocar.textContent).toContain("Etanol");
+      expect(trocar.textContent).toContain("Trocar");
+      await userEvent.click(trocar);
+      expect(onTrocarCombustivel).toHaveBeenCalledTimes(1);
+    });
+
+    it("o botão do combustível continua lá em todos os estados, inclusive na área sem posto que venda o escolhido", () => {
+      for (const extra of [{ estado: "carregando" as const, vazia: true }, { vazia: true }, { estado: "erro" as const, vazia: true }]) {
+        const { unmount } = render(<PilulaCelular {...base} {...extra} combustivel="GNV" />);
+        expect(screen.getByRole("button", { name: "Combustível: GNV. Trocar" })).toBeTruthy();
+        unmount();
+      }
+    });
+
+    it("mobile first: o combustível ocupa uma linha inteira, e o nome nunca é cortado (320 px)", () => {
+      render(<PilulaCelular {...base} combustivel="Gasolina aditivada" />);
+      const trocar = screen.getByRole("button", { name: "Combustível: Gasolina aditivada. Trocar" });
+      expect(trocar.className).toContain("basis-full");
+      expect(trocar.className).toContain("min-h-11");
+      const nome = screen.getByText("Gasolina aditivada");
+      expect(nome.className).not.toMatch(/truncate|text-ellipsis/);
+    });
+
+    it("o botão do combustível vem antes da lista e da busca, na ordem do Tab", () => {
+      render(<PilulaCelular {...base} />);
+      const nomes = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+      expect(nomes).toEqual(["Combustível: Etanol. Trocar", "8 postos · Ver lista", "Buscar cidade da região"]);
+    });
+  });
 });
 
 describe("PilulaLista (D6)", () => {
+  it("mostra o combustível junto do título (FR-013)", () => {
+    render(<PilulaLista titulo="360 postos nesta área" combustivel="Etanol" controla="lista" onExpandir={() => {}} onBuscar={() => {}} />);
+    expect(screen.getByRole("button", { name: "Etanol · 360 postos nesta área · Ver lista" })).toBeTruthy();
+  });
+
   it("mostra a contagem da área e abre a lista, dizendo que ela está fechada", async () => {
     const onExpandir = vi.fn();
-    render(<PilulaLista titulo="360 postos nesta área" controla="lista" onExpandir={onExpandir} onBuscar={() => {}} />);
+    render(<PilulaLista titulo="360 postos nesta área" combustivel="Etanol" controla="lista" onExpandir={onExpandir} onBuscar={() => {}} />);
     const abrir = screen.getByRole("button", { name: /360 postos nesta área · Ver lista/ });
     expect(abrir.getAttribute("aria-expanded")).toBe("false");
     expect(abrir.getAttribute("aria-controls")).toBe("lista");
@@ -72,7 +113,7 @@ describe("PilulaLista (D6)", () => {
 
   it("a busca de cidade continua alcançável com a lista recolhida", async () => {
     const onBuscar = vi.fn();
-    render(<PilulaLista titulo="360 postos nesta área" controla="lista" onExpandir={() => {}} onBuscar={onBuscar} />);
+    render(<PilulaLista titulo="360 postos nesta área" combustivel="Etanol" controla="lista" onExpandir={() => {}} onBuscar={onBuscar} />);
     await userEvent.click(screen.getByRole("button", { name: "Buscar cidade da região" }));
     expect(onBuscar).toHaveBeenCalledTimes(1);
   });
