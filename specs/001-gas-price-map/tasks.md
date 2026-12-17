@@ -1784,6 +1784,62 @@ de tela.
 
 **Checkpoint**: `npm run typecheck`, `npm run lint` e `npm test` passam.
 
+### D11 — A região inteira cabe em qualquer tela (achado no T064 da 002; aplicado em 17/12/2026)
+
+**Hoje**: o `maxBounds` do mapa era a região com 0,3° de margem fixa, que dá só 1,18° de
+longitude. O MapLibre não deixa a tela passar do `maxBounds` e, quando ela é mais larga que ele,
+aproxima o zoom até caber. Numa tela de 1280 × 800, a abertura e "Ver a região inteira" mostravam
+só uns 0,7° de latitude e cortavam o norte da região: Goiana ficava de fora, com 27 dos 403
+postos, entre eles os 8 que vendem diesel S500. Com o diesel S500, a lista dizia "Nenhum posto
+desta área vende diesel S500", e "Ver a região inteira" não resolvia.
+
+- [X] T142 Escrever os testes primeiro, em `features/postos/domain/limites-pan.test.ts`, para
+  `limitesDePan(regiao, margem, tela, margens)` e `unirLimites`:
+  - numa tela larga, o limite abre espaço dos lados para a região enquadrada caber (com 2% de
+    folga);
+  - a lista à esquerda pede mais espaço a oeste;
+  - nunca fica menor que a região com a margem, e sem mapa livre vale a região com a margem;
+  - na RMR em 1280 × 800 com a lista, o limite vai além de 1,2° a oeste; no celular em pé, a barra
+    de baixo estende o limite ao sul.
+- [X] T143 Implementar `features/postos/domain/limites-pan.ts` (a conta do `fitBounds` do
+  MapLibre, em Web Mercator) e usá-lo no `MapaPostos`:
+  - sem limite antes do `load`, para o enquadramento inicial nunca ser cortado;
+  - no `load`, no `resize` e quando um painel muda de tamanho, o limite é medido no contêiner com
+    as margens do momento;
+  - o limite só cresce, para o mapa não pular sozinho ao recolher a lista, e fica como está com o
+    mapa escondido.
+- [X] T144 Validar no build de produção, com o diesel S500 escolhido: na abertura, a área tem os 8
+  postos de Goiana em 1280 × 800, 1920 × 1080, 2560 × 1080, 1024 × 700, 360 × 700, 320 × 640 e
+  740 × 360 (celular deitado). No computador, depois de aproximar até "0 postos", "Ver a região
+  inteira" volta aos 8. Sem rolagem lateral e sem erro no console.
+
+### D12 — A página do posto chega pronta no HTML (achado no T044 e no T064 da 002; aplicado em 17/12/2026)
+
+**Hoje**: o HTML pré-renderizado de `/postos/[cnpj]` trazia só o "Carregando posto…" e, escondida
+em `<div hidden id="S:0">`, uma cópia inteira da tela (lista, seletor e `h1`), que nunca era
+posta no lugar. O navegador refazia a tela, e a cópia ficava órfã no DOM. Isso contrariava o "nome
+e preço no HTML" da FR-013.
+
+**Causa**: com o detalhe hidratado, o `useSuspenseQuery` do `useDetalhePosto` perguntava ao
+TanStack se o dado tinha envelhecido, e essa conta lê `Date.now()`. Com Cache Components, um
+componente cliente que lê a hora no render interrompe o pré-render, e o Next manda o navegador
+renderizar o bloco inteiro (`$RX`).
+
+- [X] T145 Escrever o teste primeiro, em `features/postos/viewmodels/useDetalhePosto.servidor.test.tsx`
+  (ambiente node, `renderToString`): com o detalhe hidratado, o hook não chama `Date.now()` no
+  servidor. Antes da correção, eram 4 chamadas.
+- [X] T146 No `useDetalhePosto`, `staleTime: isServer ? "static" : UMA_HORA_MS`: no servidor o
+  dado hidratado vale como sempre novo, e no navegador envelhece em uma hora, como antes.
+- [X] T147 Validar no build de produção:
+  - o HTML de `/postos/01720723000128` fecha o bloco no servidor (`$RC("B:0","S:0")`, sem
+    `$RX`), e o nome e o preço do posto estão no HTML ("Preço mais recente · Gasolina comum R$
+    6,69", em `/postos/00191498001350`);
+  - no navegador, em 1280 px e 360 px, há um só `aside`, um só `h1` e nenhum bloco escondido, e
+    o painel abre com o destaque certo, sem erro no console.
+
+**Checkpoint**: `npm run typecheck`, `npm run lint`, `npm test` (607 testes) e `npm run build`
+passam.
+
 ---
 
 ## Dependencies & Execution Order

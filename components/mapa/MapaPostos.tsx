@@ -8,6 +8,7 @@ import { IconeMais, IconeMenos } from "@/components/marca/Icones";
 import type { Combustivel } from "@/features/combustiveis/domain/combustiveis";
 import { REGIAO_PADRAO, type Limites } from "@/features/busca/data/municipios-rmr";
 import type { PlanoFoco } from "@/features/postos/domain/foco";
+import { limitesDePan, unirLimites } from "@/features/postos/domain/limites-pan";
 import type { Bbox } from "@/features/postos/domain/tipos";
 import type { GrupoVM, MarcadorVM } from "@/features/postos/viewmodels/tipos";
 import type { PontoPessoaVM } from "@/features/localizacao/viewmodels/usePontoDaPessoa";
@@ -68,13 +69,8 @@ setWorkerUrl(new URL("../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs
 // Os dois estilos são do OpenFreeMap, com os mesmos tiles e a mesma atribuição (R5).
 const ESTILO = "https://tiles.openfreemap.org/styles/positron";
 const ESTILO_ESCURO = "https://tiles.openfreemap.org/styles/dark";
+// O mapa não sai da região com esta margem, nem de onde a tela mostra a região inteira (D11).
 const MARGEM_PAN = 0.3;
-const LIMITES_PAN: [number, number, number, number] = [
-  REGIAO_PADRAO[0] - MARGEM_PAN,
-  REGIAO_PADRAO[1] - MARGEM_PAN,
-  REGIAO_PADRAO[2] + MARGEM_PAN,
-  REGIAO_PADRAO[3] + MARGEM_PAN,
-];
 const ZOOM_PONTO = 15;
 const ZOOM_MAXIMO_GRUPO = 18;
 // O cartão do detalhe à direita (336 px) mais o espaço entre ele e o mapa livre.
@@ -162,6 +158,9 @@ export function MapaPostos({
   const [erroMapa, setErroMapa] = useState(false);
   // O mapa só existe no navegador (carregado sem SSR), então a largura da tela já é conhecida aqui.
   const [margensIniciais] = useState(() => margensDoMapa(cobertura));
+  // Limites de movimento (D11): medidos no contêiner do mapa, depois do load. Antes disso não há
+  // limite, e o enquadramento inicial da região nunca é cortado.
+  const [limitesPan, setLimitesPan] = useState<[number, number, number, number] | undefined>(undefined);
   const router = useRouter();
   // Os comandos e eventos do mapa leem sempre a cobertura mais recente.
   const coberturaRef = useRef(cobertura);
@@ -206,6 +205,19 @@ export function MapaPostos({
     [],
   );
 
+  // Os limites só crescem: diminuir com a pessoa no zoom mínimo faria o mapa pular sozinho (ao
+  // recolher a lista, por exemplo). Com o mapa escondido (contêiner sem tamanho), ficam como estão.
+  const ampliarLimitesPan = useCallback((mapa: MapaMapLibre, margens: Margens) => {
+    const { clientWidth: largura, clientHeight: altura } = mapa.getContainer();
+    if (largura === 0 || altura === 0) return;
+    const novos = limitesDePan(REGIAO_PADRAO, MARGEM_PAN, { largura, altura }, margens);
+    setLimitesPan((atuais) => {
+      const [oeste, sul, leste, norte] = atuais ? unirLimites(atuais, novos) : novos;
+      if (atuais && oeste === atuais[0] && sul === atuais[1] && leste === atuais[2] && norte === atuais[3]) return atuais;
+      return [oeste, sul, leste, norte];
+    });
+  }, []);
+
   const informarArea = useCallback(
     (mapa: MapaMapLibre, cobertura: CoberturaMapa = coberturaRef.current) => {
       const area = areaDe(mapa, cobertura);
@@ -229,8 +241,10 @@ export function MapaPostos({
   const { esquerda, inferior } = cobertura;
   useEffect(() => {
     const mapa = mapaRef.current?.getMap();
-    if (carregouRef.current && mapa) informarArea(mapa, { esquerda, inferior });
-  }, [esquerda, inferior, informarArea]);
+    if (!carregouRef.current || !mapa) return;
+    ampliarLimitesPan(mapa, margensDoMapa({ esquerda, inferior }));
+    informarArea(mapa, { esquerda, inferior });
+  }, [esquerda, inferior, informarArea, ampliarLimitesPan]);
 
   // Modo seguir (D7): a cada posição nova, o mapa acompanha o ponto, mantendo o zoom. Durante um
   // movimento já em curso (a centralização da primeira posição ou de "voltar a seguir"), espera.
@@ -277,7 +291,7 @@ export function MapaPostos({
               { longitude: centroInicial.lng, latitude: centroInicial.lat, zoom: ZOOM_PONTO, padding: margensIniciais }
             : { bounds: [REGIAO_PADRAO[0], REGIAO_PADRAO[1], REGIAO_PADRAO[2], REGIAO_PADRAO[3]], fitBoundsOptions: { padding: margensIniciais } }
         }
-        maxBounds={LIMITES_PAN}
+        maxBounds={limitesPan}
         dragRotate={false}
         pitchWithRotate={false}
         touchPitch={false}
@@ -287,8 +301,12 @@ export function MapaPostos({
         onLoad={(e) => {
           carregouRef.current = true;
           performance.mark(MARCA_MAPA_CARREGADO);
+          // As margens do enquadramento inicial e as de agora (a barra do celular já medida).
+          ampliarLimitesPan(e.target, margensIniciais);
+          ampliarLimitesPan(e.target, margensDoMapa(coberturaRef.current));
           informarArea(e.target);
         }}
+        onResize={(e) => ampliarLimitesPan(e.target, margensDoMapa(coberturaRef.current))}
         onMoveEnd={(e) => informarArea(e.target)}
         // Só a pessoa arrasta o mapa; os movimentos de seguir e de centralizar não disparam isto.
         onDragStart={() => aoArrastarMapa?.()}

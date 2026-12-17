@@ -651,7 +651,8 @@ Conferir os cenários 1 a 7 da US1 na spec, sem usar o seletor do mapa (quicksta
     (03/09/2026) · ANP".
     - Achado fora do escopo: o HTML estático de `/postos/[cnpj]` traz só o fallback "Carregando
       posto…"; o detalhe vem no payload RSC. O site publicado da 001 faz o mesmo, então não é
-      regressão da fase, mas contraria o "nome e preço no HTML" da FR-013 da 001.
+      regressão da fase, mas contraria o "nome e preço no HTML" da FR-013 da 001. Corrigido em
+      17/12/2026 no D12 da 001.
 - [X] T045 [US1] Validar a US1.
   1. Rodar `npm run typecheck`, `npm run lint` e `npm test`.
   2. Rodar `npm run dev` com o banco da Fase 2 e seguir o quickstart, seção 5, "Detalhe": os
@@ -981,7 +982,8 @@ O roteiro é o quickstart, seção 5, "Seletor".
       fica visível (contorno sólido de 2 px, `:focus-visible`).
     - **Fica para o T077**: o leitor de tela de verdade (o anúncio foi conferido no DOM, na região
       `aria-live`) e o Lighthouse, que não está instalado aqui.
-    - **Achados fora do escopo**, ambos já no site publicado (001):
+    - **Achados fora do escopo**, ambos já no site publicado (001) e corrigidos em 17/12/2026
+      como D11 e D12 da 001:
       - Na página `/postos/<cnpj>`, o HTML traz uma segunda cópia da tela (lista, seletor e `h1`)
         dentro de `<div hidden id="S:0">`, o bloco do streaming que nunca é trocado de lugar. Ela
         fica escondida e não é lida, mas pesa no DOM. Parece ligado ao achado do T044 (o HTML
