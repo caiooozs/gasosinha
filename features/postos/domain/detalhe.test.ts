@@ -136,9 +136,11 @@ describe("montarDetalheVM: a tabela de combustíveis", () => {
 
 describe("montarDetalheVM: o combustível em foco (FR-012, R6)", () => {
   it("o escolhido que o posto vende fica em foco, e o destaque e o Gasosinha falam dele", () => {
-    const { combustiveis, historicos, ...vm } = montarDetalheVM(cenario1, HOJE, "etanol");
+    // A comparação etanol × gasolina tem os testes dela, mais abaixo (US3).
+    const { combustiveis, historicos, comparacaoEtanol, ...vm } = montarDetalheVM(cenario1, HOJE, "etanol");
     expect(combustiveis).toHaveLength(3);
     expect(historicos).toHaveLength(2);
+    expect(comparacaoEtanol).not.toBeNull();
     expect(vm).toEqual({
       cnpj: "11694577000167",
       nome: "IGUEP INCORPORADORA GUEDES PEREIRA LTDA",
@@ -295,6 +297,84 @@ describe("montarDetalheVM: os históricos por combustível", () => {
     expect(gnv.grafico?.descricao).toBe(
       `GNV, preço por coleta: 13/10, R$${NBSP}4,89 por metro cúbico; 20/10, R$${NBSP}4,99 por metro cúbico. A linha tracejada marca a coleta anterior.`,
     );
+  });
+});
+
+describe("montarDetalheVM: etanol compensa? (US3, FR-019 a FR-021)", () => {
+  const AVISO = "A regra dos 70% é uma referência geral: o rendimento varia com o carro.";
+  const SEM_PAR = "Não há coleta de etanol e de gasolina comum na mesma data para comparar.";
+  const comEtanolEGasolina = (etanol: ReturnType<typeof coleta>[], gasolina: ReturnType<typeof coleta>[]): DetalhePostoDados => ({
+    ...base,
+    combustiveisCadastro: ["gasolina_comum", "etanol"],
+    historicos: { gasolina_comum: gasolina, etanol },
+  });
+
+  it("cenário 1: o par em 20/10 dá 68,1%, e o etanol compensa, com a data e o aviso da regra geral", () => {
+    const dados = comEtanolEGasolina([coleta("2026-10-20", 4490)], [coleta("2026-10-20", 6590)]);
+    expect(montarDetalheVM(dados, HOJE, "gasolina_comum").comparacaoEtanol).toEqual({
+      texto: "O etanol custa 68,1% do preço da gasolina comum. Pela regra dos 70%, o etanol compensa. Coletas de 20/10/2026.",
+      aviso: AVISO,
+      idade: "há 7 dias",
+      idadeAntiga: false,
+    });
+  });
+
+  it("cenário 2: 72,7%, e a gasolina compensa", () => {
+    const dados = comEtanolEGasolina([coleta("2026-10-20", 4790)], [coleta("2026-10-20", 6590)]);
+    expect(montarDetalheVM(dados, HOJE, "etanol").comparacaoEtanol).toMatchObject({
+      texto: "O etanol custa 72,7% do preço da gasolina comum. Pela regra dos 70%, a gasolina compensa. Coletas de 20/10/2026.",
+    });
+  });
+
+  it("não depende do combustível em foco: é a mesma com qualquer escolha", () => {
+    const dados = comEtanolEGasolina([coleta("2026-10-20", 4490)], [coleta("2026-10-20", 6590)]);
+    const comGasolina = montarDetalheVM(dados, HOJE, "gasolina_comum").comparacaoEtanol;
+    expect(montarDetalheVM(dados, HOJE, "etanol").comparacaoEtanol).toEqual(comGasolina);
+    expect(montarDetalheVM(dados, HOJE, "gnv").comparacaoEtanol).toEqual(comGasolina);
+  });
+
+  it("cenário 4: o par com mais de 28 dias aparece com a data e a idade em destaque", () => {
+    // O etanol de 20/10 não tem par; o par mais recente é o de 22/09, há 35 dias.
+    const dados = comEtanolEGasolina([coleta("2026-10-20", 4390), coleta("2026-09-22", 4490)], [coleta("2026-09-22", 6590)]);
+    expect(montarDetalheVM(dados, HOJE, "gasolina_comum").comparacaoEtanol).toEqual({
+      texto: "O etanol custa 68,1% do preço da gasolina comum. Pela regra dos 70%, o etanol compensa. Coletas de 22/09/2026.",
+      aviso: AVISO,
+      idade: "há 5 semanas",
+      idadeAntiga: true,
+    });
+  });
+
+  it("28 dias ainda não é antiga (FR-011 da 001)", () => {
+    const dados = comEtanolEGasolina([coleta("2026-09-29", 4490)], [coleta("2026-09-29", 6590)]);
+    expect(montarDetalheVM(dados, HOJE, "gasolina_comum").comparacaoEtanol).toMatchObject({ idadeAntiga: false });
+  });
+
+  it("cenário 3: vende os dois e não há coleta na mesma data → a frase de que não há par, sem comparação", () => {
+    const dados = comEtanolEGasolina([coleta("2026-10-20", 4490)], [coleta("2026-10-13", 6590)]);
+    expect(montarDetalheVM(dados, HOJE, "gasolina_comum").comparacaoEtanol).toEqual({ semPar: SEM_PAR });
+  });
+
+  it("vende os dois, mas um deles nunca foi coletado → a frase de que não há par", () => {
+    expect(montarDetalheVM(cenario1, HOJE, "gasolina_comum").comparacaoEtanol).not.toHaveProperty("semPar");
+    const semEtanolColetado = comEtanolEGasolina([], [coleta("2026-10-20", 6590)]);
+    expect(montarDetalheVM(semEtanolColetado, HOJE, "gasolina_comum").comparacaoEtanol).toEqual({ semPar: SEM_PAR });
+  });
+
+  it("a coleta prevalece: com par e sem etanol no cadastro, a comparação aparece (R3)", () => {
+    const dados: DetalhePostoDados = {
+      ...base,
+      combustiveisCadastro: ["gasolina_comum"],
+      historicos: { gasolina_comum: [coleta("2026-10-20", 6590)], etanol: [coleta("2026-10-20", 4490)] },
+    };
+    expect(montarDetalheVM(dados, HOJE, "gasolina_comum").comparacaoEtanol).toMatchObject({ idadeAntiga: false });
+  });
+
+  it("não vende os dois → nada aparece", () => {
+    expect(montarDetalheVM(soGasolina(coleta("2026-10-20", 6590)), HOJE, "gasolina_comum").comparacaoEtanol).toBeNull();
+    expect(montarDetalheVM(comGnv, HOJE, "gnv").comparacaoEtanol).toBeNull();
+    expect(montarDetalheVM({ ...base, combustiveisCadastro: [], historicos: {} }, HOJE, "etanol").comparacaoEtanol).toBeNull();
+    const soEtanol: DetalhePostoDados = { ...base, combustiveisCadastro: ["etanol"], historicos: { etanol: [coleta("2026-10-20", 4490)] } };
+    expect(montarDetalheVM(soEtanol, HOJE, "etanol").comparacaoEtanol).toBeNull();
   });
 });
 

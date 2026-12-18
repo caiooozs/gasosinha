@@ -155,7 +155,8 @@ Todos são calculados por funções puras, testadas antes (Princípio V).
       dizem "por metro cúbico".
   - `historicos`: um `{ combustivel, nome, historico, grafico, variacoesColetas }` por combustível
     com coleta, na mesma forma da 001.
-  - `comparacaoEtanol`: `{ texto, aviso: string, idadeAntiga } | { semPar: string } | null`.
+  - `comparacaoEtanol`: `{ texto, aviso: string, idade: string, idadeAntiga } | { semPar: string } |
+    null`. A `idade` ("há 5 semanas") aparece em destaque quando a coleta é antiga (FR-019).
   - `semCombustivel: string | null`: o texto do caso de borda do posto que não vende nenhum dos
     seis.
 

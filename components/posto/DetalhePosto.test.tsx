@@ -87,6 +87,12 @@ const comHistorico: DetalheVM = {
     { combustivel: "diesel_s10", nome: "Diesel S10", semPreco: true, idadeAntiga: false, variacao: null },
   ],
   historicos: [historicoGasolina, historicoEtanol],
+  comparacaoEtanol: {
+    texto: "O etanol custa 69,7% do preço da gasolina comum. Pela regra dos 70%, o etanol compensa. Coletas de 20/10/2026.",
+    aviso: "A regra dos 70% é uma referência geral: o rendimento varia com o carro.",
+    idade: "há 7 dias",
+    idadeAntiga: false,
+  },
   semPreco: false,
   textoSemPreco: null,
   precoAtual: `R$${NBSP}6,59`,
@@ -165,6 +171,28 @@ describe("DetalhePosto", () => {
     expect(within(tabela).getByRole("row", { name: /Gasolina comum/ }).getAttribute("data-em-foco")).toBe("true");
   });
 
+  it("a comparação etanol × gasolina vem logo depois da tabela e antes do histórico (US3)", () => {
+    render(<ComAbas vm={comHistorico} />);
+    const tabela = screen.getByRole("table", { name: "Preços por combustível" });
+    const titulo = screen.getByRole("heading", { name: "Etanol compensa?" });
+    const historico = screen.getByRole("heading", { name: "Histórico" });
+    expect(tabela.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(titulo.compareDocumentPosition(historico) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.body.textContent).toContain("Pela regra dos 70%, o etanol compensa. Coletas de 20/10/2026.");
+  });
+
+  it("sem par na mesma data, só a frase; sem comparação no VM, nada aparece (FR-020)", () => {
+    const frase = "Não há coleta de etanol e de gasolina comum na mesma data para comparar.";
+    const { unmount } = render(<ComAbas vm={{ ...comHistorico, comparacaoEtanol: { semPar: frase } }} />);
+    expect(screen.getByText(frase)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Pela regra dos 70%");
+    unmount();
+
+    render(<ComAbas vm={{ ...comHistorico, comparacaoEtanol: null }} />);
+    expect(screen.queryByRole("heading", { name: "Etanol compensa?" })).toBeNull();
+    expect(document.body.textContent).not.toContain("regra dos 70%");
+  });
+
   it("o Gasosinha apresenta a variação: pose da reação e o texto anunciado (FR-018, FR-019)", () => {
     const { container } = render(<ComAbas vm={comHistorico} />);
     // Lido direto do elemento anunciado: o getByText troca o espaço inseparável do "R$" por um comum.
@@ -221,6 +249,7 @@ describe("DetalhePosto", () => {
           textoSemPreco: null,
           combustiveis: [],
           historicos: [],
+          comparacaoEtanol: null,
           semCombustivel: "O cadastro da ANP não lista nenhum dos seis combustíveis para este posto.",
         }}
         parado={false}

@@ -1010,7 +1010,7 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
 
 ### Tests for User Story 3 (escrever primeiro; devem falhar) ⚠️
 
-- [ ] T065 [P] [US3] Escrever `features/postos/domain/etanol-gasolina.test.ts` para
+- [X] T065 [P] [US3] Escrever `features/postos/domain/etanol-gasolina.test.ts` para
   `compararEtanolGasolina(etanol: Coleta[], gasolina: Coleta[]): ComparacaoEtanol | null`.
   - **Arredondamento**:
     - 4490 / 6590 em 20/10 → `{ data: '2026-10-20', percentual: 68.1, compensa: 'etanol' }`;
@@ -1023,7 +1023,7 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
     - um par em 13/10 e só etanol em 27/10 → usa 13/10.
   - **Listas vazias**: dão `null`.
   - **Restrição**: a conta é feita com inteiros, reaproveitando `percentualComUmaCasa`.
-- [ ] T066 [P] [US3] Acrescentar a `features/postos/domain/detalhe.test.ts` o
+- [X] T066 [P] [US3] Acrescentar a `features/postos/domain/detalhe.test.ts` o
   `comparacaoEtanol` do VM.
   - **Com par**:
     - `texto` = "O etanol custa 68,1% do preço da gasolina comum. Pela regra dos 70%, o etanol
@@ -1033,29 +1033,56 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
   - **Vende os dois e não há par** → `{ semPar: 'Não há coleta de etanol e de gasolina comum na
     mesma data para comparar.' }`.
   - **Não vende os dois** → `null`.
-- [ ] T067 [P] [US3] Escrever `components/posto/ComparacaoEtanol.test.tsx`.
+  - **Feito (18/12/2026)**: o VM ganhou também `idade` ("há 5 semanas"), para o destaque da coleta
+    antiga mostrar a idade, como pede o FR-019; o data-model e o contrato de UI foram atualizados.
+    O teste do foco da US1, que compara o VM campo a campo, passou a separar a `comparacaoEtanol`.
+- [X] T067 [P] [US3] Escrever `components/posto/ComparacaoEtanol.test.tsx`.
   - Renderiza o `texto` e o `aviso` como texto.
   - O ícone é `aria-hidden`.
   - A conclusão está no texto, e não só na cor.
   - Com `semPar`, mostra só a frase.
   - Com `idadeAntiga`, mostra o destaque de coleta antiga com ícone e texto, como na 001.
+  - **Feito (18/12/2026)**: o `DetalhePosto.test.tsx` também confere que a comparação vem logo
+    depois da tabela e antes do histórico, e que nada aparece com `comparacaoEtanol: null`.
 
 ### Implementation for User Story 3
 
-- [ ] T068 [US3] Criar `features/postos/domain/etanol-gasolina.ts` para o T065.
+- [X] T068 [US3] Criar `features/postos/domain/etanol-gasolina.ts` para o T065.
   - Puro.
   - Usa `percentualComUmaCasa` de `variacao.ts` e compara o percentual arredondado com 70,0.
-- [ ] T069 [US3] Implementar o T066 em `features/postos/domain/detalhe.ts`.
+- [X] T069 [US3] Implementar o T066 em `features/postos/domain/detalhe.ts`.
   - Os textos vêm de `lib/formato` (`formatarPercentualSemSinal` e `formatarData`).
   - A idade vem de `calcularIdade`.
   - **Depende de**: T040 e T068.
-- [ ] T070 [US3] Criar `components/posto/ComparacaoEtanol.tsx` para o T067 e encaixá-lo em
+- [X] T070 [US3] Criar `components/posto/ComparacaoEtanol.tsx` para o T067 e encaixá-lo em
   `components/posto/DetalhePosto.tsx`, logo depois da `TabelaCombustiveis`.
-- [ ] T071 [US3] Validar a US3.
+  - **Feito (18/12/2026)**: título "Etanol compensa?", o texto ao lado de um ícone de balança
+    decorativo (`IconeBalanca`, novo em `components/marca/Icones.tsx`, `aria-hidden`), o
+    `SeloIdadeAntiga` da tabela quando a coleta é antiga e o aviso em `ink-2`. A cor não muda com
+    a conclusão.
+- [X] T071 [US3] Validar a US3.
   1. Rodar `npm run typecheck`, `npm run lint` e `npm test`.
   2. Seguir o quickstart, seção 5, "Etanol compensa?", conferindo pelo menos um posto contra a
      conta à mão.
   3. Conferir a comparação com o leitor de tela.
+  - **Resultado (18/12/2026)**:
+    1. `npm run typecheck` e `npm run lint` sem erros; `npm test` com 636 testes passando.
+    2. No servidor local, com os dados de produção, quatro postos conferidos contra a conta à mão:
+       - 00672715000190: 4,47 / 6,59 = 67,83% → "67,8%", o etanol compensa, coletas de 07/12/2026;
+       - 01457180000106: 4,99 / 6,77 = 73,71% → "73,7%", a gasolina compensa, coletas de
+         11/12/2026;
+       - 03008754000186: o par mais recente é de 16/11/2026 (32 dias), 4,65 / 6,75 = 68,89% →
+         "68,9%", o etanol compensa, com o selo "há 4 semanas";
+       - 09798307000316: o cadastro lista os dois, mas só há coleta de gasolina comum → a frase de
+         que não há par.
+       - Nenhum posto da RMR tem os dois combustíveis coletados só em datas diferentes, nem par em
+         exatamente 70,0%; os dois casos ficam cobertos pelos testes do T065 e do T066.
+       - A comparação aparece uma vez só no HTML de cada página do posto.
+       - Em 360 px e 320 px, emulados pelo protocolo de depuração do Chromium, a página não rola
+         para o lado, e nenhum elemento da seção passa da borda.
+    3. A árvore de acessibilidade do Chromium lê o título, a frase com o percentual, a conclusão e
+       a data, "há 4 semanas · coleta antiga" e o aviso, sem nenhuma imagem exposta. O teste com o
+       NVDA fica no T077, com o cenário 7 da US1.
 
 **Checkpoint**: as três histórias funcionam. O usuário commita a fase.
 
@@ -1093,6 +1120,16 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
   - **US3**: vai no push seguinte, depois do T071.
   - **Depois de cada publicação**: repetir no endereço público os principais pontos do
     quickstart, seção 5.
+  - **Registro da primeira publicação (17/12/2026)**: com a autorização do usuário, o push de
+    `main` (7cff7e0..711749e) levou a US1, a US2 e o D10, D11 e D12 da 001, e o deploy da Vercel
+    terminou com sucesso. Conferido no endereço público:
+    - só o RPC novo, `postos_com_combustiveis_na_area`, é chamado, uma vez;
+    - no computador, a gasolina comum mostra 395 postos, o GNV 109 e o diesel S500 os 8 de
+      Goiana, com a região inteira na abertura;
+    - no celular (360 px), sem rolagem lateral: a pílula mostra o combustível e a contagem, e a
+      lista do GNV mostra "R$ 4,79/m³", com "por metro cúbico" para o leitor de tela;
+    - a página do posto chega pronta no HTML (nome e preço, sem `$RX`), com uma tela só no DOM.
+    - Fica aberto até a publicação da US3.
 - [ ] T076 🙋 Medir em produção (quickstart, seção 7) e registrar os números aqui.
   - **SC-004**: a média de 3 tentativas de `gasosinha:marcadores-na-tela`, com a CPU calibrada
     pelo BenchmarkIndex. O limite é 3,88 s.

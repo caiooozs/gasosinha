@@ -134,6 +134,15 @@ export const IconeSol = (p: PropsIcone) => (
   </svg>
 );
 
+/** Balança: a comparação etanol × gasolina (US3). Só decora: a conclusão está no texto. */
+export const IconeBalanca = (p: PropsIcone) => (
+  <svg {...base("balanca", "0 0 16 16", p, 1.5)}>
+    <path d="M8 2.5v11M5 13.5h6M3 4.5h10" />
+    <path d="M3 4.5 1.25 9M3 4.5 4.75 9M13 4.5 11.25 9M13 4.5 14.75 9" />
+    <path d="M1.25 9h3.5a1.75 1.75 0 0 1-3.5 0ZM11.25 9h3.5a1.75 1.75 0 0 1-3.5 0Z" />
+  </svg>
+);
+
 export const IconeSemPreco = (p: PropsIcone) => (
   <svg {...base("sem-preco", "0 0 10 10", p, 1.5)}>
     <circle cx="5" cy="5" r="3.5" />

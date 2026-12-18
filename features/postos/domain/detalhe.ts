@@ -4,6 +4,7 @@ import {
   formatarDiferencaCurta,
   formatarIdade,
   formatarPercentual,
+  formatarPercentualSemSinal,
   formatarPreco,
   formatarPrecoAcessivel,
   formatarVariacao,
@@ -13,6 +14,7 @@ import {
 import { MUNICIPIOS_RMR } from "@/features/busca/data/municipios-rmr";
 import { COMBUSTIVEIS, infoCombustivel, type Combustivel, type InfoCombustivel } from "@/features/combustiveis/domain/combustiveis";
 import { classificarReacao, textoReacao, type Reacao } from "@/features/gasosinha/domain/reacao";
+import { compararEtanolGasolina } from "./etanol-gasolina";
 import { montarGrafico, variacoesEntreColetas } from "./historico";
 import { calcularIdade } from "./idade";
 import { bandeiraParaExibir, siglaDaFonte } from "./rotulos";
@@ -95,6 +97,22 @@ export type HistoricoCombustivelVM = {
 };
 
 /**
+ * A comparação etanol × gasolina comum (US3, FR-019 a FR-021), com os textos prontos. `semPar`
+ * quando o posto vende os dois, mas não há coleta dos dois na mesma data.
+ */
+export type ComparacaoEtanolVM =
+  | {
+      /** "O etanol custa 68,1% do preço da gasolina comum. Pela regra dos 70%, o etanol compensa. Coletas de 20/10/2026." */
+      texto: string;
+      /** A regra é uma referência geral. */
+      aviso: string;
+      /** "há 5 semanas": a idade das coletas comparadas, mostrada em destaque quando antiga. */
+      idade: string;
+      idadeAntiga: boolean;
+    }
+  | { semPar: string };
+
+/**
  * O detalhe com os textos prontos para a view (FR-013 a FR-017 da 001; FR-007 a FR-012 da 002).
  * Os campos do destaque, da variação e do Gasosinha se referem ao combustível em foco.
  */
@@ -111,6 +129,8 @@ export type DetalheVM = {
   combustiveis: CombustivelDetalheVM[];
   /** Um histórico por combustível com coleta, na ordem fixa (FR-011). */
   historicos: HistoricoCombustivelVM[];
+  /** Etanol × gasolina comum; `null` quando o posto não vende os dois (FR-020). */
+  comparacaoEtanol: ComparacaoEtanolVM | null;
   /** O texto do caso de borda do posto que não vende nenhum dos seis. */
   semCombustivel: string | null;
   semPreco: boolean;
@@ -212,6 +232,27 @@ function montarHistorico(info: InfoCombustivel, coletas: Coleta[]): HistoricoCom
   };
 }
 
+const AVISO_REGRA_70 = "A regra dos 70% é uma referência geral: o rendimento varia com o carro.";
+const SEM_PAR_ETANOL = "Não há coleta de etanol e de gasolina comum na mesma data para comparar.";
+
+/**
+ * A comparação etanol × gasolina comum (US3): só com coletas dos dois na mesma data (R10). Não
+ * depende do combustível em foco. Se o posto não vende os dois, nada aparece.
+ */
+function montarComparacaoEtanol(dados: DetalhePostoDados, hoje: DataISO): ComparacaoEtanolVM | null {
+  if (!vendeNoDetalhe(dados, "etanol") || !vendeNoDetalhe(dados, "gasolina_comum")) return null;
+  const comparacao = compararEtanolGasolina(coletasDe(dados, "etanol"), coletasDe(dados, "gasolina_comum"));
+  if (!comparacao) return { semPar: SEM_PAR_ETANOL };
+  const conclusao = comparacao.compensa === "etanol" ? "o etanol compensa" : "a gasolina compensa";
+  const idade = calcularIdade(comparacao.data, hoje);
+  return {
+    texto: `O etanol custa ${formatarPercentualSemSinal(comparacao.percentual)} do preço da gasolina comum. Pela regra dos 70%, ${conclusao}. Coletas de ${formatarData(comparacao.data)}.`,
+    aviso: AVISO_REGRA_70,
+    idade: formatarIdade(idade, false),
+    idadeAntiga: idade.antiga,
+  };
+}
+
 /** Os campos do destaque e do Gasosinha, para o combustível em foco (ou nenhum). */
 function montarDestaque(
   info: InfoCombustivel | null,
@@ -288,6 +329,7 @@ export function montarDetalheVM(dados: DetalhePostoDados, hoje: DataISO, escolhi
     emFoco: foco ? { combustivel: foco.id, nome: foco.nome } : null,
     combustiveis: vendidos.map((c) => montarLinha(c, coletasDe(dados, c.id), hoje)),
     historicos: vendidos.filter((c) => coletasDe(dados, c.id).length > 0).map((c) => montarHistorico(c, coletasDe(dados, c.id))),
+    comparacaoEtanol: montarComparacaoEtanol(dados, hoje),
     semCombustivel: vendidos.length === 0 ? SEM_COMBUSTIVEL : null,
     ...montarDestaque(foco, foco ? coletasDe(dados, foco.id) : [], hoje),
   };

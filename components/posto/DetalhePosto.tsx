@@ -7,6 +7,7 @@ import type { DetalheVM } from "@/features/postos/domain/detalhe";
 import type { DirecaoVariacao } from "@/features/postos/domain/variacao";
 import type { AbaHistoricoVM } from "@/features/postos/viewmodels/useAbaHistorico";
 import type { HistoricoPaginadoVM } from "@/features/postos/viewmodels/useHistoricoPaginado";
+import { ComparacaoEtanol } from "./ComparacaoEtanol";
 import { GradeVariacoes } from "./GradeVariacoes";
 import { GraficoHistorico } from "./GraficoHistorico";
 import { HistoricoPrecos } from "./HistoricoPrecos";
@@ -52,10 +53,11 @@ function manterAbaAtivaVisivel(faixa: HTMLDivElement | null, parado: boolean) {
 /**
  * Detalhe do posto (FR-013 a FR-020 da 001; FR-007 a FR-012 da 002): nome, bandeira, endereço, o
  * preço mais recente do combustível em foco com data, idade e fonte, o Gasosinha apresentando a
- * variação desde a coleta anterior, a tabela com todos os combustíveis e o histórico, com uma aba
- * por combustível com coleta. Só renderiza o que recebe: o `vm`, o `parado`, a aba e a página do
- * histórico vêm do `PainelDetalhe` (Princípio IV). Sem `historico`, a lista mostra todas as coletas;
- * sem `abaHistorico`, o histórico abre no primeiro combustível e as abas trocam sozinhas.
+ * variação desde a coleta anterior, a tabela com todos os combustíveis, a comparação etanol ×
+ * gasolina comum (US3) e o histórico, com uma aba por combustível com coleta. Só renderiza o que
+ * recebe: o `vm`, o `parado`, a aba e a página do histórico vêm do `PainelDetalhe` (Princípio IV).
+ * Sem `historico`, a lista mostra todas as coletas; sem `abaHistorico`, o histórico abre no primeiro
+ * combustível e as abas trocam sozinhas.
  */
 export function DetalhePosto({
   vm,
@@ -155,6 +157,12 @@ export function DetalhePosto({
       {vm.combustiveis.length > 0 && (
         <div className="border-t border-line px-5 pt-5 pb-5 md:px-4 md:pt-4 md:pb-4">
           <TabelaCombustiveis linhas={vm.combustiveis} emFoco={vm.emFoco?.combustivel ?? null} />
+        </div>
+      )}
+
+      {vm.comparacaoEtanol && (
+        <div className="border-t border-line px-5 pt-5 pb-5 md:px-4 md:pt-4 md:pb-4">
+          <ComparacaoEtanol vm={vm.comparacaoEtanol} />
         </div>
       )}
 
