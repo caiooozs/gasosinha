@@ -87,6 +87,16 @@ describe("PilulaCelular (D9)", () => {
       expect(nome.className).not.toMatch(/truncate|text-ellipsis/);
     });
 
+    // T077 (WCAG 2.5.3): o texto visível, palavra por palavra, está dentro do nome acessível. Sem o
+    // espaço entre o nome e o "Trocar", o texto vira "EtanolTrocar", uma palavra que o nome não tem.
+    it("o texto visível do botão do combustível está, palavra por palavra, no nome acessível", () => {
+      render(<PilulaCelular {...base} combustivel="Gasolina comum" />);
+      const trocar = screen.getByRole("button", { name: "Combustível: Gasolina comum. Trocar" });
+      const palavras = (texto: string) => texto.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      expect(palavras(trocar.textContent ?? "")).toEqual(["gasolina", "comum", "trocar"]);
+      expect(palavras(trocar.getAttribute("aria-label") ?? "").join(" ")).toContain("gasolina comum trocar");
+    });
+
     it("o botão do combustível vem antes da lista e da busca, na ordem do Tab", () => {
       render(<PilulaCelular {...base} />);
       const nomes = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);

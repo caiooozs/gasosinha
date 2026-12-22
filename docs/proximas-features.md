@@ -1,18 +1,31 @@
 # Próximas features: estudo (13/11/2026)
 
-Feedback recolhido depois do deploy da feature 001. Por enquanto é só estudo: nada foi
-implementado. Cada frente vira uma feature do Spec Kit (`/speckit-specify`). A comunidade vem
-depois de uma emenda da constitution (`/speckit-constitution`).
+Feedback recolhido depois do deploy da feature 001. Cada frente vira uma feature do Spec Kit
+(`/speckit-specify`). A comunidade vem depois de uma emenda da constitution
+(`/speckit-constitution`).
+
+**Situação em 19/12/2026**:
+- **Frente 2 (outros combustíveis)**: entregue na feature 002,
+  [`specs/002-outros-combustiveis/`](../specs/002-outros-combustiveis/). As três histórias estão no
+  ar desde 18/12/2026.
+- **Frente 1 (dados dos postos)**: a parte que dependia só da ANP também entrou na 002. O Menor
+  Preço da Sefaz-PE continua em aberto.
+- **Frente 3 (comunidade)**: continua só como estudo.
 
 ## Ordem sugerida
 
-1. **Feature 002: outros combustíveis e melhoria dos dados oficiais.** É de baixo risco: os dados
-   já chegam no LPC e hoje são descartados. Também é a base da comunidade, porque o usuário
-   informa o preço de um combustível específico.
+1. ~~**Feature 002: outros combustíveis e melhoria dos dados oficiais.**~~ **Entregue** (veja a
+   seção 2). Era de baixo risco: os dados já chegavam no LPC e eram descartados. Também é a base
+   da comunidade, porque o usuário informa o preço de um combustível específico.
 2. **Emenda da constitution e feature 003: aba de comunidade** (comentários, estrelas e preço
    informado pelo usuário).
 
 ## 1. Melhorar a forma de pegar os dados dos postos
+
+> **Situação (19/12/2026)**: os dois primeiros itens de "O que dá para melhorar" (todos os
+> produtos do LPC e o `produtos[]` do cadastro) entraram na feature 002. O cadastro só conta como
+> "vende" o produto com bicos, porque o GNV com 0 bicos nunca teve coleta. O Menor Preço
+> continua em aberto (decisão 6). O "Como é hoje" abaixo descreve a 001.
 
 ### Como é hoje
 
@@ -42,6 +55,20 @@ depois de uma emenda da constitution (`/speckit-constitution`).
 
 ## 2. Outros combustíveis
 
+> **Entregue na feature 002** ([`specs/002-outros-combustiveis/`](../specs/002-outros-combustiveis/)).
+> O detalhe com todos os combustíveis e o seletor no mapa e na lista estão no ar desde
+> 17/12/2026, e o "etanol compensa?" desde 18/12/2026. O que mudou em relação a este estudo:
+> - **RPCs**: em vez do combustível como parâmetro, um RPC novo do mapa traz todos os
+>   combustíveis, e a escolha é aplicada no navegador. Trocar de combustível não faz requisição.
+> - **Histórico**: em vez da série semestral, o `backfill-precos.ts --completar` reprocessou os
+>   arquivos semanais já registrados, com o mesmo parser.
+> - **Quem não vende o combustível escolhido** não aparece na visão dele, e o "sem preço" passou a
+>   valer por combustível (constituição v1.3.0).
+> - **"Etanol compensa?"**: entrou como previsto, só com coletas do mesmo posto e da mesma data.
+> - **GLP**: ficou de fora, como sugerido. A premium continua sem fonte oficial.
+>
+> O texto abaixo é o estudo original, de 13/11/2026.
+
 ### O que muda
 
 - **Banco:**
@@ -69,6 +96,9 @@ depois de uma emenda da constitution (`/speckit-constitution`).
   pode comparar coletas reais do mesmo posto e da mesma data.
 
 ## 3. Aba de comunidade
+
+> **Situação (19/12/2026)**: continua só como estudo. Antes da spec, falta a emenda da
+> constitution e as decisões em aberto, no fim deste documento.
 
 Comentário, avaliação em estrelas e preço visto no posto. O motivo: alguns postos mudam o preço
 logo depois da pesquisa, e a pessoa fica sem a informação real.

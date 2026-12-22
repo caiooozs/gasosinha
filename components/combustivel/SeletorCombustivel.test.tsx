@@ -108,4 +108,31 @@ describe("FolhaCombustivel (celular)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
     expect(onFechar).toHaveBeenCalled();
   });
+
+  // T077: a vaul tira o foco automático do Radix (autoFocus desligado), e o foco ficava na pílula,
+  // atrás da folha modal: o leitor de tela não sabia que a folha abriu.
+  it("ao abrir, o foco vai para o combustível escolhido, dentro da folha", async () => {
+    render(
+      <FolhaCombustivel aberta onFechar={() => {}}>
+        <SeletorCombustivel valor="etanol" opcoes={OPCOES} onEscolher={() => {}} />
+      </FolhaCombustivel>,
+    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Etanol" })));
+  });
+
+  // T074: a vaul anima a folha (0,5 s) e o fundo sem olhar o prefers-reduced-motion, com seletores
+  // mais específicos que uma classe. Com menos movimento, a folha e o fundo aparecem e somem na hora
+  // (Princípio VII); o `!` faz a classe vencer as regras da vaul.
+  it("com menos movimento, a folha e o fundo não animam", () => {
+    render(
+      <FolhaCombustivel aberta onFechar={() => {}}>
+        seletor
+      </FolhaCombustivel>,
+    );
+    const folha = document.querySelector("[data-vaul-drawer]");
+    const fundo = document.querySelector("[data-vaul-overlay]");
+    expect(folha?.className).toContain("motion-reduce:animate-none!");
+    expect(folha?.className).toContain("motion-reduce:transition-none!");
+    expect(fundo?.className).toContain("motion-reduce:animate-none!");
+  });
 });

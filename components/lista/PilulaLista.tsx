@@ -152,6 +152,10 @@ export function PilulaCelular({
           <span aria-hidden="true" className="size-2 shrink-0 rounded-[2px] border border-[#E5A900] bg-yellow" />
           <span className="text-[15px] leading-5 font-semibold text-ink sm:text-sm">{combustivel}</span>
         </span>
+        {/* O espaço separa as palavras no texto do botão ("Etanol Trocar", e não "EtanolTrocar"), para o
+            texto visível estar dentro do nome acessível (WCAG 2.5.3, T077). No flex, ele não ocupa
+            lugar. */}
+        {" "}
         {/* Abaixo de 360 px, só a seta, para "Gasolina aditivada" caber numa linha; o "Trocar"
             continua no nome acessível. */}
         <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-ink-2">

@@ -1092,16 +1092,27 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
 
 **Purpose**: publicação, medições, auditoria, limpeza do contrato antigo e documentação.
 
-- [ ] T072 [P] Atualizar o `README.md`, em pt-BR, com:
+- [X] T072 [P] Atualizar o `README.md`, em pt-BR, com:
   - os seis combustíveis;
   - o seletor e a escolha guardada no aparelho;
   - a regra dos 70%;
   - a unidade do GNV;
   - na parte de operação, o `backfill-precos.ts --completar` e a ordem remota do quickstart.
-- [ ] T073 [P] Atualizar `docs/proximas-features.md`, marcando a frente 2 (outros combustíveis)
+  - **Registro (19/12/2026)**:
+    - seção nova "Combustíveis": os seis, o seletor, a chave `gasosinha-combustivel`, o "sem
+      preço" por combustível, o detalhe, o GNV por m³ e a regra dos 70%, com o arredondamento e o
+      aviso;
+    - fontes e arquitetura com os RPCs novos, o que cada sync grava e a escolha do combustível na
+      parte de privacidade;
+    - seção nova "Operação": o agendamento, a carga e o `--completar`, e a ordem remota do
+      quickstart (seções 2.1 → 3 → 4 → 2.2 → 2.3 → 6 → 8).
+- [X] T073 [P] Atualizar `docs/proximas-features.md`, marcando a frente 2 (outros combustíveis)
   como entregue na feature 002, com o link para `specs/002-outros-combustiveis/`. Manter a frente
   3 (comunidade) como estudo.
-- [ ] T074 Fazer a auditoria da constituição v1.3.0 (Quality Gates) sobre o diff da feature.
+  - **Registro (19/12/2026)**: a situação no topo; a frente 2 marcada como entregue, com o link e
+    o que mudou em relação ao estudo; a frente 1 com a parte da ANP entregue e o Menor Preço em
+    aberto; a frente 3 continua como estudo.
+- [X] T074 Fazer a auditoria da constituição v1.3.0 (Quality Gates) sobre o diff da feature.
   - **Os itens a conferir**:
     1. Todo preço exibido de qualquer combustível tem data e fonte, e o GNV tem a unidade.
     2. Nenhum segredo vai para o cliente.
@@ -1114,7 +1125,64 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
     8. Toda tela nova (seletor, folha, tabela e comparação) passa em celular, teclado, contraste,
        `prefers-reduced-motion` e nos estados de carregando, vazio, erro e "sem preço".
   - **Registrar** o resultado aqui.
-- [ ] T075 🙋 Publicar o front na Vercel, pelo push do usuário (quickstart, seção 6).
+  - **Resultado (19/12/2026)**: sobre o diff do código da feature (`b6fc066..HEAD`) e o build de
+    produção. Passa nos oito itens, com uma correção no item 8.
+    1. **Data e fonte**:
+       - o marcador mostra preço e idade, e o nome acessível traz o combustível, a unidade e a data
+         completa, com a atribuição sempre visível na tela;
+       - a lista mostra a data e a sigla "ANP", com a fonte completa para o leitor de tela;
+       - o destaque do detalhe tem "Coletado em" e "Fonte:", e cada linha da tabela tem a data, a
+         sigla e a fonte completa;
+       - o histórico tem a data em cada coleta, como na 001, com a fonte na linha do combustível;
+       - o GNV leva "/m³" no marcador, na lista, na régua, na tabela, no histórico e no gráfico, e
+         "por metro cúbico" no leitor de tela. As diferenças curtas ("+0,40") ficam sem unidade,
+         como decidido no R9.
+    2. **Segredo**:
+       - o front só usa `NEXT_PUBLIC_SUPABASE_URL`, a chave publishable e `NEXT_PUBLIC_SITE_URL`;
+       - nenhum `.env` com valor está versionado, só o `.env.example`;
+       - no bundle do navegador, não há chave secreta: a única ocorrência de `sb_secret_` é o
+         código do supabase-js que testa o prefixo da chave;
+       - o `backfill-precos.ts` não imprime a chave.
+    3. **Só leitura**:
+       - não há tabela nova, e as colunas novas herdam a política de `postos` (leitura pública) e
+         de `edicoes_lpc` (sem acesso para `anon`);
+       - os RPCs da A2 e da A3 são `security invoker`, só leem e dão `execute` a `anon` e
+         `authenticated`. Não há política de escrita nova.
+    4. **Posição**:
+       - o único armazenamento novo é `localStorage["gasosinha-combustivel"]`, com o id do
+         combustível;
+       - a busca usa só a área quantizada, e a navegação leva só o CNPJ;
+       - o indicador de busca da localização (D10 da 001) não grava nem registra a posição.
+    5. **Regra fora dos componentes**: `vendeCombustivel`, `postosDoCombustivel`,
+       `compararEtanolGasolina` e `montarDetalheVM` ficam em `domain/`, e os componentes novos só
+       leem o VM. As contas que sobram nos componentes são de layout: a largura dos rótulos do
+       gráfico e a rolagem da faixa de abas.
+    6. **Nenhum preço entre combustíveis**:
+       - `linhaParaPostoComCombustiveis` lê cada combustível da sua própria chave;
+       - `postosDoCombustivel` e `montarLinha` só leem as coletas do próprio combustível;
+       - a comparação só usa um par da mesma data, e o RPC agrupa por `produto`.
+    7. **Quem não vende some**:
+       - `postosDoCombustivel` filtra por `vendeCombustivel` (cadastro com bicos ou coleta) antes
+         do agrupamento, da ordenação, da régua e do "mais barato";
+       - o detalhe só mostra os combustíveis vendidos, e o foco vai para o primeiro deles;
+       - no T064, foram 395 dos 403 postos na gasolina comum e 109 no GNV.
+    8. **Telas novas**:
+       - celular conferido no T045, no T064, no T071 e de novo em 19/12, em 320 e 360 px, sem
+         rolagem lateral;
+       - teclado e contraste conferidos no T077;
+       - estados: carregando; vazio ("Nenhum posto desta área vende …"); erro com a lista
+         anterior; "sem preço" por linha; "sem par" na comparação; e o posto sem nenhum dos seis.
+       - **Achado e corrigido**: com `prefers-reduced-motion`, a `FolhaCombustivel` ainda subia em
+         0,5 s, e o fundo escurecia com fade. A `vaul` anima sem olhar a preferência, com seletores
+         mais específicos que uma classe. A folha e o fundo ganharam `motion-reduce:animate-none!`
+         e `motion-reduce:transition-none!`, com o teste antes, em `SeletorCombustivel.test.tsx`.
+         - No Chromium, com `reduce`: sem animação, e a folha some em 5 ms e devolve o foco à
+           pílula.
+         - Sem a preferência: a folha continua animando e fecha em cerca de 630 ms.
+         - O gráfico, as abas do histórico, os chips e o indicador da localização já respeitavam.
+       - **Fora da 002**: a `FolhaLista` da 001 também desliza 0,5 s com `reduce`. Fica para a
+         decisão do usuário.
+- [X] T075 🙋 Publicar o front na Vercel, pelo push do usuário (quickstart, seção 6).
   - **Primeira publicação da 002**: no checkpoint da US2, logo depois do T064. Ela leva a US1 e a
     US2 **juntas**. A US1 nunca vai ao ar sozinha (análise C1).
   - **US3**: vai no push seguinte, depois do T071.
@@ -1130,6 +1198,13 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
       lista do GNV mostra "R$ 4,79/m³", com "por metro cúbico" para o leitor de tela;
     - a página do posto chega pronta no HTML (nome e preço, sem `$RX`), com uma tela só no DOM.
     - Fica aberto até a publicação da US3.
+  - **Registro da publicação da US3 (18/12/2026)**: com a autorização do usuário, o push de `main`
+    (711749e..7eb4ba7) levou a fase 5, e o deploy da Vercel terminou com sucesso. Conferido no
+    endereço público:
+    - os quatro postos do T071 mostram o mesmo texto do servidor local (67,8% e o etanol compensa;
+      73,7% e a gasolina compensa; 68,9% com o selo "há 4 semanas"; a frase de que não há par), com
+      a comparação uma vez só no HTML de cada página;
+    - em 320 px, sem rolagem lateral e sem nada passando da borda da seção.
 - [ ] T076 🙋 Medir em produção (quickstart, seção 7) e registrar os números aqui.
   - **SC-004**: a média de 3 tentativas de `gasosinha:marcadores-na-tela`, com a CPU calibrada
     pelo BenchmarkIndex. O limite é 3,88 s.
@@ -1143,10 +1218,78 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
     - A consulta é `select contagens from execucoes_sync where fonte = 'precos' order by
       iniciada_em desc limit 1;` (quickstart, seção 4).
     - Registrar a data de publicação e a data da gravação.
+    - **Indício (19/12/2026), ainda sem a consulta**: no T071 (18/12), os postos 00672715000190 e
+      03008754000186 tinham pares de 07/12 e de 16/11. Em 19/12, o servidor local, com o banco
+      remoto, já mostrava pares de 14/12 e de 15/12. Ou seja, uma edição nova entrou sozinha, com
+      etanol e gasolina comum. Falta a consulta, com as datas de publicação e de gravação.
 - [ ] T077 Conferir a acessibilidade (quickstart, seção 9): teclado, leitor de tela, contraste AA
   dos chips, da tabela e da comparação, e o Lighthouse de acessibilidade em 100 na home e na
   página do posto. Registrar aqui.
   - Inclui o cenário 7 da US1 (o detalhe com o NVDA), que ficou pendente no T045.
+  - **Registro parcial (19/12/2026)**: a parte automática foi feita no build de produção
+    (`next start`), com o banco remoto, pelo Chromium com o protocolo de depuração. **Falta, com o
+    usuário**: o NVDA (inclusive o cenário 7 da US1) e o Lighthouse de verdade, que não está
+    instalado aqui.
+    - **axe-core 4.14**, o motor das notas de acessibilidade do Lighthouse, já instalado pelo
+      ESLint:
+      - rodou na home e em duas páginas de posto, em 360 e 1280 px, nos temas claro e escuro, e
+        na folha do combustível aberta;
+      - com as regras A e AA da WCAG 2.0, 2.1 e 2.2 e as boas práticas.
+    - **Achado e corrigido (002), nome da pílula**:
+      - no celular, o texto visível era "Gasolina comumTrocar", com dois `span` sem espaço;
+      - o nome "Combustível: Gasolina comum. Trocar" não continha esse texto
+        (`label-content-name-mismatch`, WCAG 2.5.3);
+      - agora um espaço separa os dois, e o botão continua com 260 × 44 px.
+    - **Achado e corrigido (002), foco da folha**:
+      - a folha do combustível abria com o foco na pílula, atrás dela, porque a `vaul` desliga o
+        foco automático do Radix. O leitor de tela não ficava sabendo que a folha abriu;
+      - agora o foco vai para o combustível escolhido, com o teste antes;
+      - pelo teclado: Enter abre com o foco no escolhido, a seta escolhe o vizinho sem fechar, e
+        Esc fecha e devolve o foco à pílula;
+      - pelo toque: a folha abre sem anel de foco à vista, e a escolha fecha e devolve o foco;
+      - caso-limite: com a seta apertada 300 ms depois de abrir, o foco andou, mas o combustível
+        não foi escolhido. O Radix só escolhe se a tecla ainda estiver apertada quando o foco
+        chega. Nesse caso, o Espaço escolhe.
+    - **Depois das correções**: a folha não tem nenhuma violação. Sobram dois achados da 001,
+      iguais desde novembro, que ficam para a decisão do usuário:
+      - **computador, crítico** (`aria-valid-attr-value`): o campo da `BuscaCidade` (cmdk) tem
+        `aria-expanded="true"` e `aria-controls` apontando para a lista, que só existe enquanto se
+        digita. O Lighthouse conta essa regra. No celular o campo só aparece depois do toque na
+        lupa, por isso o Lighthouse em modo celular não o pega;
+      - **todas as telas, moderado** (`region`, boa prática que o Lighthouse não conta): o `h1`
+        `sr-only` da `TelaMapa` fica fora de qualquer landmark.
+    - **Contraste AA**, medido pelos pixels da tela, porque o axe não decide texto sobre o vidro
+      com o mapa atrás. O fundo é a cor mais comum em volta de cada texto. Todos passam do mínimo
+      de 4,5:1:
+
+      | Parte | Menor razão |
+      |---|---|
+      | Pílula ("Trocar", celular, tema claro) | 5,43:1 |
+      | Tabela | 6,10:1 |
+      | Abas do histórico | 6,29:1 |
+      | Comparação (selo "coleta antiga") | 6,31:1 |
+      | Chips do seletor | 6,44:1 |
+
+      O chip escolhido não depende só da cor: ele tem a marca ✓.
+    - **Teclado**:
+      - no computador, o Tab chega ao seletor em 3 toques, e o foco é visível (contorno sólido de
+        2 px);
+      - a seta para a direita escolhe "Gasolina aditivada", e a região `aria-live` diz "Mostrando
+        os preços de gasolina aditivada";
+      - na página do posto, a seta troca a aba do histórico, com o foco visível.
+    - **Leitor de tela**, pela árvore de acessibilidade do Chromium:
+      - a tabela "Preços por combustível" tem os cabeçalhos Combustível, Preço, Coleta e Variação,
+        e cada combustível é um cabeçalho de linha;
+      - a célula do GNV lê "R$ 4,79 por metro cúbico. Fonte: ANP – Levantamento de Preços de
+        Combustíveis";
+      - a comparação é lida inteira como texto, sem imagem exposta. Exemplo: "O etanol custa 73,4%
+        do preço da gasolina comum. Pela regra dos 70%, a gasolina compensa. Coletas de
+        14/12/2026.", seguido do aviso;
+      - no zoom inicial do computador, só há grupos de marcadores. O nome do marcador do GNV já
+        foi conferido no T064.
+    - **Celular**: em 320 e 360 px, sem rolagem lateral na home, nas páginas do posto e com a
+      folha aberta.
+    - `npm run typecheck`, `npm run lint` e `npm test` (639 testes) verdes; build verde.
 - [ ] T078 🔒 Criar a migration B, `supabase/migrations/<timestamp do dia>_limpeza_rpc_001.sql`,
   com um timestamp maior que os anteriores.
   - `drop function public.postos_na_area(double precision, double precision, double precision,
