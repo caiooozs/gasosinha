@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useSyncExternalStore } from "react";
 import { Drawer } from "vaul";
 import { EstadoGasosinha } from "@/components/estados/EstadoGasosinha";
+import { SEM_MOVIMENTO } from "@/components/lista/FolhaLista";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { usePrefereMenosMovimento } from "@/features/gasosinha/viewmodels/usePrefereMenosMovimento";
 import { useAbaHistorico } from "@/features/postos/viewmodels/useAbaHistorico";
@@ -114,7 +115,7 @@ export function PainelDetalhe({ modo, cnpj, hoje }: PainelDetalheProps) {
         <Drawer.Portal>
           <Drawer.Content
             aria-describedby={undefined}
-            className="fixed inset-x-0 bottom-0 z-50 flex h-full max-h-dvh flex-col rounded-t-[24px] bg-bg shadow-[0_-12px_32px_#1C19171A] outline-none"
+            className={`fixed inset-x-0 bottom-0 z-50 flex h-full max-h-dvh flex-col rounded-t-[24px] bg-bg shadow-[0_-12px_32px_#1C19171A] outline-none ${SEM_MOVIMENTO}`}
           >
             <Drawer.Title className="sr-only">{vm?.nome ?? "Posto não encontrado"}</Drawer.Title>
             <div aria-hidden="true" className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-line-strong" />

@@ -288,7 +288,10 @@ export function TelaMapa({ hoje, centroInicial, detalhe }: TelaMapaProps) {
 
   return (
     <div onClickCapture={lembrarOrigem} className="relative flex min-h-0 flex-1 flex-col">
-      <h1 className="sr-only">Gasosinha: preço dos combustíveis nos postos da Região Metropolitana do Recife</h1>
+      {/* O `header` põe o título dentro de uma região da página, para quem navega por regiões. */}
+      <header className="sr-only">
+        <h1>Gasosinha: preço dos combustíveis nos postos da Região Metropolitana do Recife</h1>
+      </header>
       <AnuncioCombustivel texto={combustivel.anuncio} />
 
       <aside

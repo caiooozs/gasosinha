@@ -10,6 +10,13 @@ import { useBuscaCidade } from "@/features/busca/viewmodels/useBuscaCidade";
 
 const ROTULO = "Buscar cidade da Região Metropolitana do Recife";
 
+/**
+ * O estado do campo para o leitor de tela. O cmdk diz sempre `aria-expanded="true"` e aponta para a
+ * lista, que só existe com resultados à vista: sem ela, o campo não aponta para nada.
+ */
+const COM_LISTA = { "aria-expanded": true };
+const SEM_LISTA = { "aria-expanded": false, "aria-controls": undefined, "aria-activedescendant": undefined };
+
 export type BuscaCidadeProps = {
   aoSelecionar: (limites: Limites) => void;
   /** "flutuante": branca, com sombra, sobre o mapa (celular). "painel": em superfície, no painel da lista. */
@@ -44,6 +51,7 @@ export function BuscaCidade({ aoSelecionar, variante = "painel" }: BuscaCidadePr
       >
         <IconeBusca className="size-[18px] shrink-0 text-ink" />
         <Command.Input
+          asChild
           value={texto}
           onValueChange={(valor) => {
             setTexto(valor);
@@ -57,7 +65,10 @@ export function BuscaCidade({ aoSelecionar, variante = "painel" }: BuscaCidadePr
             // ink-3 sobre o branco dá 4,8:1; sobre a superfície, ink-2 mantém o AA.
             variante === "flutuante" ? "placeholder:text-ink-3" : "placeholder:text-ink-2",
           )}
-        />
+        >
+          {/* Com `asChild`, os atributos daqui vencem os do cmdk. */}
+          <input {...(mostrarResultados ? COM_LISTA : SEM_LISTA)} />
+        </Command.Input>
       </div>
 
       {mostrarResultados && (

@@ -524,6 +524,9 @@ describe("PainelDetalhe", () => {
     );
     const folha = await screen.findByRole("dialog", { name: "IGUEP INCORPORADORA GUEDES PEREIRA LTDA" });
     expect(folha.getAttribute("data-vaul-drawer-direction")).toBe("bottom");
+    // Com menos movimento, a folha não anima (Princípio VII, D13).
+    expect(folha.className).toContain("motion-reduce:animate-none!");
+    expect(folha.className).toContain("motion-reduce:transition-none!");
     expect(document.querySelector("[data-vaul-overlay]")).toBeNull();
     // O mapa acima da folha continua respondendo ao toque: a página não fica com os toques travados.
     await waitFor(() => expect(document.body.style.pointerEvents).not.toBe("none"));

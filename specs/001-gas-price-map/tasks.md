@@ -1840,6 +1840,31 @@ renderizar o bloco inteiro (`$RX`).
 **Checkpoint**: `npm run typecheck`, `npm run lint`, `npm test` (607 testes) e `npm run build`
 passam.
 
+### D13 — Acessibilidade da busca, das folhas e do título (achado no T074 e no T077 da 002; aplicado em 22/12/2026)
+
+**Antes**:
+- o campo da `BuscaCidade` dizia sempre `aria-expanded="true"` e apontava para uma lista que só
+  existe com resultados à vista. O axe conta como crítico, e o Lighthouse tira pontos;
+- as folhas da lista e do detalhe, no celular, deslizavam 0,5 s com `prefers-reduced-motion`;
+- o `h1` da `TelaMapa` ficava fora de qualquer região da página.
+
+- [X] T148 Escrever os testes primeiro: `components/busca/BuscaCidade.test.tsx` (novo), e um caso de
+  menos movimento em `FolhaLista.test.tsx` e em `DetalhePosto.test.tsx`.
+- [X] T149 Corrigir:
+  - na `BuscaCidade`, o `Command.Input` usa `asChild`, para os atributos do campo vencerem os do
+    `cmdk`: sem resultados, o campo fica recolhido e não aponta para nada;
+  - `SEM_MOVIMENTO`, na `FolhaLista.tsx`, vale para as três folhas da `vaul` (lista, detalhe e
+    combustível);
+  - na `TelaMapa`, o `h1` fica dentro de um `header` oculto à vista.
+- [X] T150 Validar no build de produção, no Chrome:
+  - axe-core sem nenhuma violação (A, AA e boas práticas) na home e numa página de posto, em 1280
+    e 360 px, e na home com os resultados da busca abertos;
+  - com menos movimento, as folhas da lista e do detalhe abrem já no lugar, e a da lista some em
+    58 ms. Sem a preferência, continuam animando (514 ms). O foco volta à pílula nos dois casos.
+
+**Checkpoint**: `npm run typecheck`, `npm run lint`, `npm test` (644 testes) e `npm run build`
+passam.
+
 ---
 
 ## Dependencies & Execution Order

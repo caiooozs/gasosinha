@@ -23,6 +23,13 @@ export const BOTAO_FECHAR_FOLHA =
   "flex h-9 shrink-0 cursor-pointer items-center rounded-full bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /**
+ * Para toda folha da `vaul`: com menos movimento, ela e o fundo aparecem, mudam de altura e somem na
+ * hora (Princípio VII). A vaul anima sem olhar o `prefers-reduced-motion`, com seletores mais
+ * específicos que uma classe e com estilo na própria tag, por isso o `!`.
+ */
+export const SEM_MOVIMENTO = "motion-reduce:animate-none! motion-reduce:transition-none!";
+
+/**
  * A lista dos postos no celular (D9): uma folha que sobe de baixo, com duas alturas. Na metade, o
  * mapa acima continua visível e usável (não modal, sem sobreposição) e a lista acompanha a área
  * visível; arrastando a alça, ela vai para a tela cheia ou fecha. Não usa o histórico. Só renderiza
@@ -49,7 +56,7 @@ export function FolhaLista({ id, altura, onMudarAltura, onFechar, cabecalho, chi
         <Drawer.Content
           id={id}
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-40 flex h-full max-h-dvh flex-col rounded-t-[24px] bg-bg shadow-[0_-12px_32px_#1C19171A] outline-none md:hidden"
+          className={`fixed inset-x-0 bottom-0 z-40 flex h-full max-h-dvh flex-col rounded-t-[24px] bg-bg shadow-[0_-12px_32px_#1C19171A] outline-none md:hidden ${SEM_MOVIMENTO}`}
         >
           <Drawer.Title className="sr-only">Postos da área visível</Drawer.Title>
           {/* A alça: arrastar para cima leva à tela cheia; para baixo, fecha. */}

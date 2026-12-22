@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode, type RefObject } from "react";
 import { Drawer } from "vaul";
-import { BOTAO_FECHAR_FOLHA } from "@/components/lista/FolhaLista";
+import { BOTAO_FECHAR_FOLHA, SEM_MOVIMENTO } from "@/components/lista/FolhaLista";
 
 export type FolhaCombustivelProps = {
   aberta: boolean;
@@ -11,13 +11,6 @@ export type FolhaCombustivelProps = {
   focoAoFechar?: RefObject<HTMLElement | null>;
   children: ReactNode;
 };
-
-/**
- * Com menos movimento, a folha e o fundo aparecem e somem na hora (Princípio VII). A vaul anima os
- * dois sem olhar o `prefers-reduced-motion`, com seletores mais específicos que uma classe, por isso
- * o `!` (T074).
- */
-const SEM_MOVIMENTO = "motion-reduce:animate-none! motion-reduce:transition-none!";
 
 const TABULAVEL = 'button:not([disabled]):not([tabindex="-1"]), [href], input, [tabindex]:not([tabindex="-1"])';
 

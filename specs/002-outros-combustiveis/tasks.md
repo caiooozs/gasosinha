@@ -1180,8 +1180,8 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
            pílula.
          - Sem a preferência: a folha continua animando e fecha em cerca de 630 ms.
          - O gráfico, as abas do histórico, os chips e o indicador da localização já respeitavam.
-       - **Fora da 002**: a `FolhaLista` da 001 também desliza 0,5 s com `reduce`. Fica para a
-         decisão do usuário.
+       - **Fora da 002**: a `FolhaLista` da 001 também deslizava 0,5 s com `reduce`. Corrigido em
+         22/12/2026, no D13 da 001.
 - [X] T075 🙋 Publicar o front na Vercel, pelo push do usuário (quickstart, seção 6).
   - **Primeira publicação da 002**: no checkpoint da US2, logo depois do T064. Ela leva a US1 e a
     US2 **juntas**. A US1 nunca vai ao ar sozinha (análise C1).
@@ -1250,8 +1250,8 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
       - caso-limite: com a seta apertada 300 ms depois de abrir, o foco andou, mas o combustível
         não foi escolhido. O Radix só escolhe se a tecla ainda estiver apertada quando o foco
         chega. Nesse caso, o Espaço escolhe.
-    - **Depois das correções**: a folha não tem nenhuma violação. Sobram dois achados da 001,
-      iguais desde novembro, que ficam para a decisão do usuário:
+    - **Depois das correções**: a folha não tem nenhuma violação. Sobravam dois achados da 001,
+      iguais desde novembro, corrigidos em 22/12/2026 no D13 da 001:
       - **computador, crítico** (`aria-valid-attr-value`): o campo da `BuscaCidade` (cmdk) tem
         `aria-expanded="true"` e `aria-controls` apontando para a lista, que só existe enquanto se
         digita. O Lighthouse conta essa regra. No celular o campo só aparece depois do toque na
