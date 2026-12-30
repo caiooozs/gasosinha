@@ -21,7 +21,7 @@ const ColetaRpc = z.object({
 
 /**
  * O JSON do RPC `detalhe_posto` da 002 (specs/002-outros-combustiveis/contracts/supabase-rpc.md).
- * A chave `coletas` da 001, que sai na migration B, não é lida: o Zod a descarta.
+ * A chave `coletas` da 001 saiu na migration B; se vier, o Zod a descarta.
  */
 const DetalheRpc = z.object({
   cnpj: z.string().regex(/^\d{14}$/),

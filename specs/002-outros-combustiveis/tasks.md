@@ -1290,14 +1290,18 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
     - **Celular**: em 320 e 360 px, sem rolagem lateral na home, nas páginas do posto e com a
       folha aberta.
     - `npm run typecheck`, `npm run lint` e `npm test` (639 testes) verdes; build verde.
-- [ ] T078 🔒 Criar a migration B, `supabase/migrations/<timestamp do dia>_limpeza_rpc_001.sql`,
+- [X] T078 🔒 Criar a migration B, `supabase/migrations/<timestamp do dia>_limpeza_rpc_001.sql`,
   com um timestamp maior que os anteriores.
   - `drop function public.postos_na_area(double precision, double precision, double precision,
     double precision);`.
   - `create or replace function public.detalhe_posto(p_cnpj text)` igual à T036, **sem** a chave
     `'coletas'`.
   - **Só depois do T075**.
-- [ ] T079 🙋 Aplicar a T078 (quickstart, seção 8).
+  - **Registro (30/12/2026)**: criada em `20261230120000_limpeza_rpc_001.sql`, aplicada na
+    T079. Num Postgres descartável (PGlite), com três postos de teste (com coletas, sem
+    coletas e inexistente), o `detalhe_posto` devolve o mesmo JSON da A2 menos a chave `coletas`, e o
+    `postos_na_area` deixa de existir.
+- [X] T079 🙋 Aplicar a T078 (quickstart, seção 8).
   1. Confirmar no Network do endereço público que só o RPC novo é chamado.
   2. `db push --dry-run` e depois `--remote`.
   3. Regenerar `lib/supabase/tipos.ts`. Ao rodar `npm run typecheck`, nada pode referenciar
@@ -1305,6 +1309,12 @@ Conferir o texto, a data e a ausência de comparação sem par (cenários 1 a 5 
   4. No SQL Editor, `to_regproc('public.postos_na_area')` tem de dar `null`, e
      `detalhe_posto('<cnpj>')::jsonb ? 'coletas'` tem de dar `false`.
   5. Conferir que o site continua funcionando.
+  - **Registro (30/12/2026)**, com a aprovação do usuário para aplicar em produção:
+    - o JavaScript da home publicada só cita `postos_com_combustiveis_na_area`;
+    - o `--dry-run` listou só esta migration, e o `db push --remote` a aplicou;
+    - pela API pública, o `detalhe_posto` do posto 00191498001350 perdeu a chave `coletas`, e o resto
+      do JSON ficou idêntico ao de antes;
+    - os tipos gerados do banco remoto não têm mais `postos_na_area`, e o `typecheck` passa.
 
 ---
 

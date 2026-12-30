@@ -288,22 +288,6 @@ export type Database = {
           nome: string
         }[]
       }
-      postos_na_area: {
-        Args: { leste: number; norte: number; oeste: number; sul: number }
-        Returns: {
-          bandeira: string
-          cnpj: string
-          data_anterior: string
-          data_atual: string
-          fonte: string
-          lat: number
-          lng: number
-          municipio: string
-          nome: string
-          preco_anterior: number
-          preco_atual: number
-        }[]
-      }
     }
     Enums: {
       [_ in never]: never
