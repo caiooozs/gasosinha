@@ -117,6 +117,9 @@ npm run build       # build de produção (gera as páginas dos postos)
 As funções que transformam dados têm teste escrito antes da implementação. Nenhuma mudança entra
 sem typecheck, lint e testes passando.
 
+O GitHub Actions (`.github/workflows/ci.yml`) roda typecheck, lint e testes a cada push na `main` e em
+cada pull request. Ele avisa quando algo quebra, mas não impede o deploy da Vercel.
+
 ## Operação
 
 **Atualização automática**: o `pg_cron` chama o `sync-postos` toda segunda às 09:00 UTC (06:00
