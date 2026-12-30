@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { AvisoFonte } from "@/components/avisos/AvisoFonte";
 import { ScriptTema } from "@/components/tema/ScriptTema";
+import { urlDoSite } from "@/lib/site/site";
 import { ConexoesAntecipadas } from "./conexoes-antecipadas";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
   title: "Gasosinha",
   description:
     "Mapa dos postos da Região Metropolitana do Recife com o preço dos combustíveis, a data da coleta e como o preço variou.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(urlDoSite(process.env)),
 };
 
 export default function RootLayout({ children, detalhe }: LayoutProps<"/">) {
